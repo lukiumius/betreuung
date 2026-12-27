@@ -5,7 +5,7 @@
      geraet    der Schlüssel, neu = der Schlüssel, solange die Anmeldung noch läuft
      stand     der letzte Stand der Daten, für Zeiten ohne Netz
      offen     ein Wunschplan, der noch nicht gespeichert werden konnte
-     ansicht   der Bildschirm, wenn sich die Seite wegen einer neuen Fassung neu lädt */
+     ansicht   der Bildschirm und die Stelle darauf, wenn sich die Seite wegen einer neuen Fassung neu lädt */
 {
 const DATENBANK = 'https://pbonridvrltwbnzkdkzo.supabase.co', SCHLUESSEL = 'sb_publishable_Cwexxnb268C7aGqmiJAs7g_a9w_3rjD', $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +53,7 @@ let ansicht = null, weiter; const angemeldet = new Promise(f => { weiter = f; })
 window.claude = {
   use: async n => { await da; return { db: { doc, collection }, user: { id: async () => z.person, isOwner: async () => z.person === 'a', canEdit: async () => true } }[n] || null; },
   hot: {
-    ready: f => angemeldet.then(() => { const a = hole('ansicht'), o = hole('offen'), ziel = holZiel(); lege('ansicht', null); f({ v: 3, ...(a || {}), ...(o ? { w: o } : {}), ...(ziel ? { tab: ziel, sheet: null } : {}) }); }),
+    ready: f => angemeldet.then(() => { const a = hole('ansicht'), o = hole('offen'), ziel = holZiel(); lege('ansicht', null); f({ v: 3, ...(a || {}), ...(o ? { w: o } : {}), ...(ziel ? { tab: ziel, sheet: null, oben: null } : {}) }); }),
     snapshot: f => { ansicht = f(); lege('offen', ansicht.w); }
   }
 };
@@ -154,7 +154,7 @@ if ('serviceWorker' in navigator) {
   const hatte = !!navigator.serviceWorker.controller; let zuletzt = Date.now();
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('Ohne Netz geht es auf diesem Gerät nicht', e));
   // Eine neue Fassung ist da: Einmal neu laden, der Bildschirm bleibt, wie er war
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (ansicht) lege('ansicht', ansicht); location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (ansicht) lege('ansicht', { ...ansicht, oben: heim.stelle?.() }); location.reload(); });
   navigator.serviceWorker.addEventListener('message', e => { still(); if (e.data?.ziel) location.hash = new URL(e.data.ziel, location.href).hash; });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - zuletzt > 36e5) { zuletzt = Date.now(); navigator.serviceWorker.ready.then(r => r.update()).catch(() => {}); } });
 }
@@ -164,4 +164,4 @@ try { meldung = sessionStorage.getItem('betreuung.meldung') || ''; sessionStorag
 if (geraet) { if (codeImLink()) history.replaceState(null, '', location.pathname); starte(); still()?.then(() => pushPruefen()).catch(e => console.warn('Mitteilungen', e)); }
 else seite(IPHONE && !ALSAPP && !meldung ? 'startbildschirm' : 'code');
 }
-/* Fassung 65720492d19a */
+/* Fassung a785797fe36c */

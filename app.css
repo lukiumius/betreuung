@@ -1,7 +1,7 @@
 /* Betreuungskalender: Hell und bunt wie Bauklötze, auf jedem Gerät gleich hell. Jede Farbe hat eine Kante (2) und einen hellen Ton (h). */
 :root{color-scheme:light;--ink:#33254a;--mut:#685b7e;--line:#e3dcee;--feld:#f5f1fb;--akt:#d6336c;--akt2:#a61f4f;--akth:#fdeaf1;
   --a:#6ec3f4;--a2:#3e9fdb;--ah:#def1fd;--b:#ffcf4d;--b2:#e9a81c;--bh:#fff3cf;--z:#cfb5f7;--z2:#a688de;--zh:#f1e9fe;
-  --g:#a9e5c0;--g2:#69c08f;--gh:#e2f7ea;--o:#ffc4a8;--o2:#ec9872;--oh:#ffe9de;
+  --g:#a9e5c0;--g2:#69c08f;--gh:#e2f7ea;
   --rund:Fredoka,"Atkinson Hyperlegible",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -40,7 +40,8 @@ nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
 
 /* Klötze: Wer hat das Kind? */
 .kz{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;border:2px solid transparent;padding:2px 6px 4px;font:600 15px/1.1 var(--rund);color:var(--ink);text-align:center}
-.a{--x:var(--a);--x2:var(--a2);--xh:var(--ah)}.b{--x:var(--b);--x2:var(--b2);--xh:var(--bh)}.z{--x:var(--z);--x2:var(--z2);--xh:var(--zh)}.g{--x:var(--g);--x2:var(--g2);--xh:var(--gh)}.o{--x:var(--o);--x2:var(--o2);--xh:var(--oh)}
+.a{--x:var(--a);--x2:var(--a2);--xh:var(--ah)}.b{--x:var(--b);--x2:var(--b2);--xh:var(--bh)}.z{--x:var(--z);--x2:var(--z2);--xh:var(--zh)}.g{--x:var(--g);--x2:var(--g2);--xh:var(--gh)}
+/* Die Omas tragen die Farbe ihres Elternteils in hell */.oa{--x:#bfe5fb;--x2:#7cc3ea;--xh:#eaf6fe}.ob{--x:#ffe9a6;--x2:#efba3d;--xh:#fff8e0}
 .kz,.bd{background:var(--x);box-shadow:inset 0 -4px 0 var(--x2)}
 .offen,.kita{color:var(--mut);box-shadow:none}.offen{background:#fff;border:2.500px dashed #b3a5c9}.kita{background:var(--feld);font-weight:500}
 .neu,.vor{background:var(--xh,#fff);border:2.500px dashed var(--x2,#b3a5c9);box-shadow:none}
@@ -71,7 +72,7 @@ nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
 .morgens{flex:none;height:19px;border-radius:7px;border-width:0;font-size:13px}.morgens.neu,.morgens.vor{border-width:2px}
 .nachts{flex:1;flex-direction:column;gap:3px}.morgens+.nachts{gap:1px}.morgens+.nachts .mond{width:26px;height:17px}
 .probe{display:flex;flex-direction:column;gap:2px;height:62px;width:64px;justify-self:center}
-.dazu{display:grid;gap:4px;margin-top:12px}.dazu>*{display:flex;align-items:center;gap:8px;font-size:16px}.dazu .bildchen{width:30px;height:30px}.dazu .link{min-height:0}.dazu button{min-height:44px}.dazu .ic{width:20px;height:20px;color:var(--akt);margin:0 5px}.dazu i{width:30px;height:16px;flex:none;border-radius:6px;border:2.500px dashed var(--mut)}.dazu .ft{height:22px;border:0;background:#ffeaf2;box-shadow:inset 0 0 0 1.500px #f7bcd2}.dazu .ganz{white-space:nowrap}.dazu .zwei{height:24px;border:0;background:linear-gradient(var(--b) 36%,#fff 36% 44%,var(--a) 44%)}.dazu .mond{width:30px;height:20px;color:var(--ink);margin:0}.dazu b{width:30px;flex:none;text-align:center;font:600 19px/1 var(--rund)}
+.dazu{display:grid;gap:4px;margin-top:12px}.dazu>*{display:flex;align-items:center;gap:8px;font-size:16px}.dazu .bildchen{width:30px;height:30px}.dazu .link{min-height:0}.dazu button{min-height:44px}.dazu .ic{width:20px;height:20px;color:var(--akt);margin:0 5px}.dazu i{width:30px;height:16px;flex:none;border-radius:6px;border:2.500px dashed var(--mut)}.dazu .ft{height:22px;border:0;background:#ffeaf2;box-shadow:inset 0 0 0 1.500px #f7bcd2}.dazu .ganz{white-space:nowrap}.dazu :is(.oa,.ob){height:22px;border:0;background:var(--x);box-shadow:inset 0 -4px 0 var(--x2)}.dazu .zwei{height:24px;border:0;background:linear-gradient(var(--b) 36%,#fff 36% 44%,var(--a) 44%)}.dazu .mond{width:30px;height:20px;color:var(--ink);margin:0}.dazu b{width:30px;flex:none;text-align:center;font:600 19px/1 var(--rund)}
 .tipp{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--feld);text-align:center}
 
 /* Aufgeklappter Tag, aufgeklappte Woche */
@@ -85,10 +86,7 @@ nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
 .wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .wahl .kz{min-height:54px;font-size:17px;border-radius:13px;padding:4px 8px 8px}.wahl .kz .ic{width:20px;height:20px;stroke-width:3.200}
 .wahl .kz[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
-.wahl .weit{background:#fff;border-color:var(--line);box-shadow:inset 0 -4px 0 var(--line)}.wahl .weit[aria-pressed=true]{background:var(--b);border-color:var(--b);box-shadow:inset 0 -4px 0 var(--b2)}
-.wahl.vier{grid-template-columns:1fr 1fr}
 .wahl.drei{grid-template-columns:1fr 1fr 1.420fr}.wahl.drei .kz{padding-inline:4px;font-size:clamp(15px,4.350vw,17px)}
-.tagwahl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0 4px}.tagwahl .kz{flex-direction:column;gap:3px;min-height:58px;padding:4px 0 7px;font-size:16px}.tagwahl .kz[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}.tagwahl .kz[aria-pressed=true] span:first-child{padding:1px 6px 2px;border-radius:8px;background:var(--ink);color:#fff}
 .haken{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:8px}.haken input{width:26px;height:26px;margin:0;accent-color:var(--akt);flex:none}
 .notiz{margin-top:8px;padding:9px 12px;border-radius:12px;background:#fff;overflow-wrap:anywhere;white-space:pre-wrap}.notiz small{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:var(--mut)}
 details{margin-top:10px}summary{display:flex;align-items:center;min-height:46px;cursor:pointer;list-style:none;font-weight:500}summary::-webkit-details-marker{display:none}
@@ -111,23 +109,20 @@ summary::before{content:"";width:9px;height:9px;margin:0 12px 0 4px;border:solid
 .wr{min-height:34px;padding-inline:6px 4px;margin-inline:-6px;width:calc(100% + 10px);border-radius:9px;font:400 16px/1.3 "Atkinson Hyperlegible",system-ui,sans-serif;text-align:left}.wr.fe{background:#fffae3;border-radius:0}.wr[aria-current]{outline:3px solid var(--ink);outline-offset:-1px;border-radius:9px}
 .halb{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));height:22px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,#0000 1px calc(100%/7))}.halb i{height:22px;padding-bottom:3px;border-radius:7px;background:var(--x);box-shadow:inset 0 -3px 0 var(--x2);font:600 13px/19px var(--rund);text-align:center;white-space:nowrap}.halb .offen{padding:0;line-height:17px;background:#fff;box-shadow:none}
 
-/* Ferienplaner */
-.ankopf{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}.ankopf p{flex:1 1 300px}.ankopf .haken{flex:1 1 100%;margin:-6px 0;font-weight:400}.nurmaus{display:none}
-.magnete{display:none;flex-wrap:wrap;position:sticky;top:0;z-index:5;gap:10px;align-items:center;justify-content:center;padding:10px;margin:0 -10px 14px;background:#fffffff2;border-bottom:2px solid var(--line)}
-.magnet{min-width:112px;min-height:46px;font-size:17px;border-radius:13px;padding-bottom:8px;cursor:grab;touch-action:none;user-select:none}
-.flug{position:fixed;left:0;top:0;z-index:50;pointer-events:none;box-shadow:inset 0 -4px 0 var(--x2),0 10px 18px #33254a40;cursor:grabbing}
+/* Ferienplaner: Jeder Tag lässt sich antippen. Oben steht seine Zahl, darunter ein Klotz, den sich alle Tage mit demselben Namen teilen. */
+.anleitung{margin-bottom:14px}
 .raster{display:grid;gap:14px}.jahr{margin:10px 0 -4px;font-size:27px}.jahr:first-child{margin-top:0}
-.fk{container-type:inline-size;border:2px solid var(--line);border-radius:20px;padding:12px}
-.fk header{all:unset;display:flex;align-items:center;gap:10px;margin-bottom:6px}.bildchen{width:46px;height:46px}
-.fk .wt{margin-left:100px;font-size:14px}.fk .wt span:last-child{color:var(--mut)}
-.wb{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;width:100%;min-height:52px;padding:3px 0;border-radius:12px;font:400 16px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;text-align:left}
-.sg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;border-radius:9px}.sg .kz{min-height:42px;padding:0 0 3px;font-size:clamp(12.500px,3.900cqi,15px);white-space:nowrap;overflow:hidden}.sg .lang{display:none;font-weight:600}.sg .kurz{font-weight:600}
-@container(min-width:440px){.sg .lang{display:inline}.sg .kurz{display:none}}
-.wz.ziel :is(.wb .sg,.et .kz){outline:4px solid var(--akt);outline-offset:3px}
-.kfuss{text-align:right}.kfuss .link{font-size:16px;color:var(--mut)}
-.et{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:62px;padding:7px 0;border-radius:12px;font:400 16px/1.3 "Atkinson Hyperlegible",system-ui,sans-serif;text-align:left}.et .bildchen{width:40px;height:40px}.et b{font:600 18px/1.25 var(--rund)}.et span>*{display:block}.et span>span{color:var(--mut)}.et .kz{min-width:74px;min-height:42px}.fk>.wz:has(.et)+.wz{border-top:2px solid var(--line)}
-.statt{margin:-1px 0 6px 100px;font-size:15px;color:var(--mut)}.statt .ft{display:inline-block;width:16px;height:12px;margin-right:6px;border-radius:4px;background:#ffeaf2;box-shadow:inset 0 0 0 1.500px #f7bcd2}.statt .ic{display:inline-block;width:18px;height:18px;vertical-align:-4px;margin-right:5px;color:var(--akt)}
-.fk #karte{margin-top:4px}
+.fk{border:2px solid var(--line);border-radius:20px;padding:12px 8px}
+.fk header{all:unset;display:flex;align-items:center;gap:10px;margin-bottom:10px}.bildchen{width:46px;height:46px}
+.fk .wt{column-gap:2px;font-size:14px}.fk h3{margin:2px 0 1px;text-align:center;font-size:16px;font-weight:500;color:var(--mut)}
+.tage{display:grid;grid-template:26px 44px/repeat(7,minmax(0,1fr));gap:1px 2px;margin-bottom:9px}
+.tage .kz{grid-row:2;padding:0 0 3px;font-size:16px;white-space:nowrap;overflow:hidden}.tage .ein{font-size:clamp(13px,3.900vw,16px)}.tage .eng{font-size:clamp(11.500px,3.300vw,13px)}.tage .eng.g{white-space:normal;line-height:1}
+.tg{grid-row:1/3;position:relative;display:flex;justify-content:center;border-radius:11px;font:500 17px/1 var(--rund)}.tg .nr{align-self:flex-start;margin-top:1px;height:24px;line-height:23px}.tg.rot .nr{color:var(--akt)}.tg.ft .nr{background:#ffeaf2}
+.tg[aria-pressed=true],.et[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}.tg[aria-pressed=true] .nr{background:var(--ink);color:#fff}
+.et{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:62px;padding:7px 5px;border-radius:12px;font:400 16px/1.3 "Atkinson Hyperlegible",system-ui,sans-serif;text-align:left}.et .bildchen{width:40px;height:40px}.et b{font:600 18px/1.25 var(--rund)}.et span>*{display:block}.et span>span{color:var(--mut)}.et .kz{min-width:74px;min-height:42px}.fk>.wz:has(.et)+.wz{border-top:2px solid var(--line)}
+.statt{margin:-4px 0 9px;font-size:15px;color:var(--mut)}.et+.statt{margin:-2px 0 8px 55px}.statt .ft{display:inline-block;width:16px;height:12px;margin-right:6px;border-radius:4px;background:#ffeaf2;box-shadow:inset 0 0 0 1.500px #f7bcd2}.statt .ic{display:inline-block;width:18px;height:18px;vertical-align:-4px;margin-right:5px;color:var(--akt)}
+#bar .namen{display:block}.namen .ko{margin-bottom:6px}.namen .ko h3{padding-top:9px}.auch{display:flex;gap:8px;margin-bottom:9px}#bar .auch .btn{flex:1 1 0;max-width:none;min-height:44px;padding:5px 8px 8px;font-size:16px}
+.wahl.vierer{grid-template-columns:repeat(4,minmax(0,1fr))}.wahl.vierer .kz{padding-inline:3px;font-size:clamp(14px,4vw,17px)}
 #spaeter{margin-top:18px}#spaeter .raster{margin-top:8px}#zahlen{margin-top:14px;border-top:2px solid var(--line);padding-top:6px}#zahlen p{margin-top:8px}
 .fakten{list-style:none;padding:0;margin-top:8px}.fakten li{display:grid;grid-template-columns:minmax(92px,30%) minmax(0,1fr);gap:12px;padding:9px 0;border-top:2px solid var(--line)}
 
@@ -152,7 +147,8 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#332
 .st{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:2px solid var(--line)}.st h2{flex:1}
 .sb{padding:12px 14px 20px;overflow-y:auto;overscroll-behavior:contain}.sf{display:flex;flex-wrap:wrap;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--line)}.sf .btn{flex:1 1 150px}
 .sb a{color:var(--akt2);font-weight:700}.sf:empty{display:none}.sucht{display:flex;gap:8px;justify-content:center;padding:26px 0 14px}.sucht i{width:34px;height:34px;border-radius:9px;background:var(--x);box-shadow:inset 0 -4px 0 var(--x2)}
-#bar{order:8;border-top:4px solid var(--akt);background:#fff;padding:9px 14px}#bar>div{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}#bar p{flex:1;line-height:1.3}#bar .btn{flex:none;max-width:44%}
+#bar{order:8;border-top:4px solid var(--akt);background:#fff;padding:9px 14px}#bar>div{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}#bar p{flex:1 0 min-content;line-height:1.3}#bar p b{white-space:nowrap}#bar .btn{flex:none;max-width:44%}
+#bar .rueck{flex-direction:column;gap:0;width:76px;padding:3px 0 7px;font-size:13px}#bar .rueck .ic{width:22px;height:22px}#bar .rueck+.voll{flex:0 1 auto;padding-inline:11px}#bar>div:has(.rueck){gap:8px}
 #toast{position:fixed;inset:auto;left:14px;right:14px;top:calc(8px + env(safe-area-inset-top,0px));margin:0 auto;width:auto;max-width:460px;border:3px solid var(--akt);background:#fff;color:var(--ink);font-weight:700;border-radius:14px;padding:10px 14px;box-shadow:0 8px 20px #33254a33;opacity:0;pointer-events:none;text-align:center}#toast.an{opacity:1}
 
 @media(max-width:400px){nav:has(button:nth-child(5)) button{font-size:13px}}
@@ -161,10 +157,9 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#332
   nav{order:0;border-top:0;border-bottom:2px solid var(--line);justify-content:center;gap:6px}nav button{flex:none;flex-direction:row;gap:4px;padding:0 16px;font-size:17px;min-height:54px}nav .zahl{position:static;margin-left:4px}
   .inh{padding:22px 20px 48px}dialog{margin:auto;border-radius:22px}
   .tag{height:104px;padding-inline:2.500px}.tag.an>.ic,.tag.jetzt>.ic{right:1px}.bd{font-size:17px}.bd.eng{font-size:15px}.bd.eng.nachts{gap:4px}.morgens{height:24px;font-size:15px}.morgens.eng{font-size:14px}.nachts,.morgens+.nachts{flex-direction:row;gap:7px}.probe{width:96px}.morgens+.nachts .mond{width:31px;height:20px}.kal #karte{padding:18px 20px}
-  .raster{gap:18px}.fk{padding:16px 18px}.wb{grid-template-columns:116px minmax(0,1fr)}.fk .wt,.statt{margin-left:124px}.kopf div{flex-direction:row;justify-content:center;gap:16px}.kopf div h2{flex:none}
-  .wahl.vier{grid-template-columns:repeat(4,1fr)}.tagwahl{gap:8px}
+  .raster{gap:18px}.fk{padding:16px 18px}.kopf div{flex-direction:row;justify-content:center;gap:16px}.kopf div h2{flex:none}
+  .tage{grid-template-rows:28px 46px}.tage .kz{font-size:17px}
 }
-@media(hover:hover) and (pointer:fine){.magnete{display:flex}.nurmaus{display:inline}.nurhand{display:none}.tag:hover{background:var(--feld)}
-.wz:not(.ziel) .wb:hover .sg{outline:3px solid var(--line);outline-offset:3px}.wahl .kz:hover,.btn:hover{filter:brightness(1.04)}}
+@media(hover:hover) and (pointer:fine){.tag:hover,.et:hover{background:var(--feld)}.tg[aria-pressed=false]:hover{outline:3px solid #b3a5c9;outline-offset:-1px}.wahl .kz:hover,.btn:hover{filter:brightness(1.04)}}
 @media(prefers-reduced-motion:no-preference){.sucht i{animation:hopp 1.2s ease-in-out infinite}.sucht i:nth-child(2){animation-delay:.15s}.sucht i:nth-child(3){animation-delay:.3s}@keyframes hopp{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}.frisch{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(-6px)}}}
-/* Fassung 65720492d19a */
+/* Fassung a785797fe36c */

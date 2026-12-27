@@ -135,7 +135,7 @@
       for (const s in p.d || {}) ov[s] = { ...ov[s], ...p.d[s] };
     });
     rh.sort((x, y) => x.from < y.from ? -1 : x.from > y.from ? 1 : x.i - y.i);
-    const zu = s => (closures || []).find(c => c.from <= s && s <= c.to) || null;
+    const zu = s => (closures || []).find(c => c.from <= s && s <= c.to) || null, wochen = liste.flatMap(abschnitte), imBlock = s => wochen.some(a => a.von <= s && s <= a.bis); // block = gehört zu einer Ferienwoche, auch das Wochenende danach
     function rhythmus(s) { // Nacht nur nach dem Wochenrhythmus, ohne Ferien und einzelne Tage
       let r = null;
       for (const x of rh) if (x.from <= s) r = x;
@@ -156,7 +156,7 @@
         else if (s === einschulung) grund = 'Einschulung'; // noch kein normaler Schultag
         art = grund || c ? 'betreuung' : 'normal';
       }
-      return cache[s] = { s, n, m, art, c: art === 'betreuung' ? c : '', grund, ort: o, ft, ferien: f, offen: n === 'offen' || art === 'betreuung' && !c && !!(n || m) };
+      return cache[s] = { s, n, m, art, c: art === 'betreuung' ? c : '', grund, ort: o, ft, ferien: f, block: imBlock(s), offen: n === 'offen' || art === 'betreuung' && !c && !!(n || m) };
     }
     const urlaub = (p, y) => {
       let k = 0;
@@ -164,11 +164,13 @@
       return k;
     };
     const naechte = (von, bis) => { const r = { a: 0, b: 0 }; for (const s of range(von, bis)) { const n = night(s); if (n in r) r[n]++; } return r; };
+    const tage = (von, bis) => { const r = { a: 0, b: 0 }; for (const s of range(von, bis)) { const d = day(s), w = fuer(bei(d.c) ? d.c : d.n); if (w in r) r[w]++; } return r; };
     const start = () => rh.length ? rh[0].from : Object.keys(ov).sort()[0] || ''; // Einzelne Tage davor, zum Beispiel ein Geburtstag, zählen nicht als Beginn
-    return { day, night, rhythmus, urlaub, naechte, start, fest: s => !!ov[s] };
+    return { day, night, rhythmus, urlaub, naechte, tage, start, fest: s => !!ov[s] };
   }
 
   const person = c => c === 'a' || c === 'b' || c === 'z', oma = c => c === 'oa' || c === 'ob', bei = c => person(c) || oma(c); // bei = dort kann das Kind auch schlafen
+  const fuer = c => c === 'oa' ? 'a' : c === 'ob' ? 'b' : c; // Für wen zählt ein Tag? Tage bei einer Oma zählen für ihren Elternteil.
   const schultag = d => d.ort === 'schule' && !d.grund && d.art !== 'frei'; // Auch wenn jemand Urlaub hat, geht das Kind an diesen Tagen in die Schule
   // Wem gehört ein Tag? Wer am Tag betreut, sonst bei wem das Kind abends ist. "offen" = noch niemand
   const wer = d => d.art === 'betreuung' ? d.c || (d.offen ? 'offen' : '') : d.n;
@@ -212,22 +214,30 @@
     }
     return d;
   }
-  // Eine Woche bei der Oma w: Von Montagmorgen bis Freitagabend, auch nachts. Das Wochenende danach übernimmt we. Ohne Angabe ist es der Elternteil, der ohnehin dran ist.
-  function omawoche(von, bis, w, plan, we) {
-    const d = stelle(von, bis, w, plan);
-    for (const s in d) if (dow(s) > 3 && we !== w) d[s].n = we || plan.rhythmus(s);
-    return d;
+  /* Tage belegen, jeder für sich: w = a, b, z (beide), oa, ob, g = Ganztag, "w" = Kita wie immer, "" = noch offen. Rückgabe: was sich an diesen Tagen ändert.
+     In den Ferien geht ein Tag bis zum nächsten Morgen. Außerhalb läuft der Wochenrhythmus weiter: Da geht es an Werktagen nur darum, wer am Tag da ist, sonst um die Nacht.
+     ohne = der Plan ohne meine Wünsche: War ein Tag dort schon offen, wird er mit "" wieder genau so. */
+  const eltern = c => c === 'a' || c === 'b', werktag = x => x.art !== 'frei' && !(x.art === 'normal' && x.ort === 'schule'), voll = x => x.block && x.grund && werktag(x); // voll = ein Ferientag, an dem es um Tag und Nacht geht
+  const bleibt = (x, w, plan) => eltern(x.n) || x.n === 'z' && w === 'z' ? x.n : plan.rhythmus(x.s); // Die Nacht bleibt. War sie offen, spontan oder bei einer Oma, zählt der Wochenrhythmus.
+  function belege(tage, w, plan, ohne = plan) {
+    const d = {}, offen = s => { const x = ohne.day(s); return x.c ? 'offen' : x.n === ohne.rhythmus(s) ? plan.rhythmus(s) : x.n; };
+    for (const s of tage) {
+      const x = plan.day(s), e = d[s] = {}, zurueck = bleibt(x, w, plan);
+      if (werktag(x)) {
+        if (w === 'w' ? x.grund : w === 'g' && !(x.grund && x.ort !== 'kita')) continue; // Kita gibt es nur, wenn sie offen hat, Ganztag nur in den Schulferien
+        e.c = w === 'w' ? '' : w;
+        if (voll(x)) e.n = w === '' ? offen(s) : w === 'z' ? tage.includes(add(s, 1)) ? 'z' : zurueck : w === 'g' ? zurueck : w; else if (x.n !== zurueck) e.n = zurueck;
+      } else if (bei(w)) e.n = w; else if (w === '') e.n = x.block ? 'offen' : plan.rhythmus(s);
+    }
+    return abends(tage.flatMap(x => [add(x, -1), x]), plan, d);
   }
-  /* Einen Abschnitt aufteilen: Nur diese Tage neu vergeben, w wie bei lies(). Was zusammenhängt, zählt als ein Stück.
-     Tag und Nacht gehören zusammen. Nur wenn an ein, zwei Tagen bisher bloß der Tag vergeben war (Ganztag, Kita, Oma), geht es auch weiter bloß um den Tag.
-     Kommt niemand für die Nacht infrage, zum Beispiel beim Ganztag, bleibt sie, wie sie ist. nurTag = Es ist ausdrücklich so oder so gewollt. */
-  function teile(tage, w, plan, nurTag) {
-    const d = {}, stuecke = [];
-    for (const s of [...tage].sort()) { const x = stuecke[stuecke.length - 1]; if (x && add(x[1], 1) === s) x[1] = s; else stuecke.push([s, s]); }
-    for (const [von, bis] of stuecke) {
-      const l = range(von, bis).map(plan.day), bloss = l.length < 3 && l.every(x => x.art === 'betreuung' ? x.c && x.c !== x.n : x.art === 'normal' && x.ort === 'kita');
-      if (bei(w)) Object.assign(d, stelle(von, bis, w, plan, nurTag ?? bloss));
-      else for (const x of l) d[x.s] = { ...stelle(x.s, x.s, w, plan)[x.s], n: person(x.n) && x.art !== 'frei' ? x.n : plan.rhythmus(x.s) };
+  /* Der letzte Abend bei einer Oma: Ist am nächsten Ferientag ein Elternteil dran, holt er das Kind dann schon ab. Ist sie selbst oder die andere Oma dran, bleibt es über Nacht.
+     Sonst, also vor gemeinsamen Tagen, vor dem Ganztag und am Ende der Ferien, schläft es wie immer. d = was sich schon ändert, es kommt dazu. */
+  function abends(tage, plan, d = {}) {
+    const dran = s => { const x = plan.day(s), e = d[s]; return (!e ? wer(x) : werktag(x) ? e.c ?? x.c : e.n ?? x.n) || 'offen'; };
+    for (const s of new Set(tage)) {
+      const x = plan.day(s), c = dran(s), f = plan.day(add(s, 1)), m = f.block ? dran(f.s) : ''; if (!oma(c) || !voll(x)) continue;
+      const n = eltern(m) ? m : oma(m) ? c : m === 'offen' ? d[s] ? c : x.n : bleibt(x, '', plan); if (d[s] || n !== x.n) d[s] = { ...d[s], n };
     }
     return d;
   }
@@ -274,14 +284,18 @@
     return out;
   }
   /* Änderungen so bündeln, wie jemand sie gemacht hat: Eine Woche ist eine Zeile, gleiche Nachbarwochen wachsen zusammen.
-     vorher, nachher = Pläne ohne und mit den Änderungen. alt, neu = wem die Tage gehören, in ihrer Reihenfolge. */
+     vorher, nachher = Pläne ohne und mit den Änderungen. alt, neu = wem die Tage gehören, in ihrer Reihenfolge.
+     Ändert sich an einem Tag bei einer Oma nur, wo das Kind danach schläft, ist das eine eigene Zeile (nurNacht). Holt es jemand ab, dem der nächste geänderte Tag gehört, zählt der Abend zu dem (ab). */
   function gruppen(d, vorher, nachher) {
     const reihe = l => l.filter((x, i) => x && x !== l[i - 1]), l = [], wem = s => wer(nachher.day(s));
+    let ab = '';
     for (const s of Object.keys(d).sort()) {
+      const x = nachher.day(s), morgen = add(s, 1); if (oma(x.c) && x.c === vorher.day(s).c) { if (d[morgen] && wem(morgen) === x.n) ab = s; else l.push({ von: s, bis: s, nurNacht: true }); continue; }
       const z = l[l.length - 1], luecke = z && monday(z.bis) === monday(s) && !(wem(z.bis) !== wem(s) && (oma(wem(z.bis)) || oma(wem(s)))) ? range(add(z.bis, 1), add(s, -1)) : null; // Oma und Wochenende sind zwei Zeilen
-      if (luecke && luecke.every(x => wem(x) === wem(s) && wem(x) === wem(z.bis))) z.bis = s; else l.push({ von: s, bis: s });
+      if (luecke && luecke.every(x => wem(x) === wem(s) && wem(x) === wem(z.bis))) z.bis = s; else l.push({ von: s, bis: s, ...(ab && add(ab, 1) === s ? { ab } : {}) });
     }
     for (const z of l) {
+      if (z.nurNacht) { Object.assign(z, { alt: [vorher.night(z.von)], neu: [nachher.night(z.von)] }); continue; }
       const tage = range(z.von, z.bis), amTag = tage.some(s => d[s] && d[s].c !== undefined);
       const wessen = (plan, alle) => { const x = tage.map(plan.day), pflege = amTag ? x.filter(y => y.art === 'betreuung') : []; return reihe(alle ? x.map(wer) : pflege.length ? pflege.map(wer) : x.map(y => y.n)); };
       // gleich = Am Tag war und ist nichts vergeben. Dann zählt die ganze Woche mit ihrem Wochenende.
@@ -292,7 +306,7 @@
     }
     return l.reduce((o, z) => {
       const v = o[o.length - 1];
-      if (v && add(v.bis, 1) === z.von && String(v.neu) === String(z.neu) && ['amTag', 'ohneKita', 'nurTag'].every(k => v[k] === z[k])) { v.bis = z.bis; v.alt = reihe([...v.alt, ...z.alt]); } else o.push(z);
+      if (v && add(v.bis, 1) === z.von && String(v.neu) === String(z.neu) && ['amTag', 'ohneKita', 'nurTag', 'nurNacht'].every(k => v[k] === z[k])) { v.bis = z.bis; v.alt = reihe([...v.alt, ...z.alt]); } else o.push(z);
       return o;
     }, []);
   }
@@ -312,20 +326,64 @@
 
   /* ---------- Der Alltag einer Person: Kind und Arbeit ---------- */
   const min = t => { const [h, m] = t.split(':'); return h * 60 + +m; }, stunden = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; // "8:30" und 510
+  const ruhe = n => n > 540 ? 45 : n > 360 ? 30 : 0; // Pause, die mindestens vorgeschrieben ist: nach sechs Stunden 30 Minuten, nach neun 45
   /* Ein Tag aus Sicht einer Person: Wann bringt sie das Kind, wann arbeitet sie, wann holt sie es ab?
-     arbeit = {pause, wege: {kita: [von zu Hause, vom Büro], schule: …} in Minuten, buero: {keiner, abholen, bringen, beides} je nach Wegen des Tages: ["9:00", "17:00"]}.
-     Mit einer Ziffer dahinter gilt eine Bürozeit nur an diesem Wochentag (bringen4 = freitags), null heißt frei.
+     arbeit = {pause, wege: {kita: [von zu Hause, von der Arbeit], schule: …} in Minuten, buero: {keiner, abholen, bringen, beides} je nach Wegen des Tages: ["9:00", "17:00"]}.
+     Mit einer Ziffer dahinter gilt eine Zeit nur an diesem Wochentag (bringen4 = freitags), eine Ziffer allein gilt an diesem Wochentag immer (4 = freitags), null heißt frei.
      puffer = Minuten zwischen der Ankunft und dem Moment, in dem niemand mehr auf das Kind aufpasst. spaet = dann muss die Person allerspätestens losfahren. */
   function dienst(d, wer, arbeit, cfg) {
     const wach = d.m === wer, schlaf = d.n === wer, art = d.n === 'z' || d.c === 'z' ? 'zusammen' : d.offen ? 'offen' : d.art === 'frei' ? 'frei' : d.c === wer ? 'urlaub' : 'buero';
-    const { pause = 0, wege = {}, buero = {} } = arbeit || {}, ort = schultag(d) ? 'schule' : art !== 'buero' ? '' : d.c === 'g' ? 'schule' : d.c || d.ort, haus = ort === 'schule' ? 'schule' : 'kita', zu = ort === haus ? cfg.oeffnung[haus][1] : '';
+    const { pause, wege = {}, buero = {} } = arbeit || {}, ort = schultag(d) ? 'schule' : art !== 'buero' ? '' : d.c === 'g' ? 'schule' : d.c || d.ort, haus = ort === 'schule' ? 'schule' : 'kita', zu = ort === haus ? cfg.oeffnung[haus][1] : '';
     const [an, ab] = cfg.zeiten[haus].map(min), [hin, her] = wege[haus] || [10, 25], bringt = wach && ort ? { los: stunden(an - hin), da: stunden(an) } : null;
     if (art !== 'buero') return { art, ort, wach, schlaf, bringt, holt: null, buero: null, minuten: 0 };
-    const lage = wach && schlaf ? 'beides' : wach ? 'bringen' : schlaf ? 'abholen' : 'keiner', eigen = lage + dow(d.s), b = (eigen in buero ? buero[eigen] : buero[lage]) || null;
-    const da = Math.max(ab, b ? min(b[1]) + her : 0);
+    const lage = wach && schlaf ? 'beides' : wach ? 'bringen' : schlaf ? 'abholen' : 'keiner', t = [lage + dow(d.s), dow(d.s), lage].find(k => k in buero), b = buero[t] ? buero[t].map(x => stunden(min(x))) : null;
+    const da = Math.max(ab, b ? min(b[1]) + her : 0), weg = b ? her : hin, dauer = b ? min(b[1]) - min(b[0]) : 0; // Ohne Arbeit an diesem Tag geht es von zu Hause los
     return { art, ort, wach, schlaf, bringt,
-      holt: schlaf ? { los: stunden(da - her), da: stunden(da), zu, puffer: zu ? min(zu) - da : null, spaet: zu ? stunden(min(zu) - her) : '' } : null,
-      buero: b, minuten: b ? min(b[1]) - min(b[0]) - pause : 0 };
+      holt: schlaf ? { los: stunden(da - weg), da: stunden(da), zu, puffer: zu ? min(zu) - da : null, spaet: zu ? stunden(min(zu) - weg) : '' } : null,
+      buero: b, minuten: dauer - (b ? pause ?? ruhe(dauer) : 0) };
+  }
+  // Die sieben Wochentage eines Rhythmus: In wie vielen von zwei Wochen bringt und holt diese Person das Kind?
+  const wochendienst = (pat, wer) => WT.map((_, i) => ({ bringt: [i, i + 7].filter(k => pat[(k + 13) % 14] === wer).length, holt: [i, i + 7].filter(k => pat[k] === wer).length }));
+  /* Welche Arbeitszeit passt zu einem Wochentag x aus wochendienst()? ab = so früh ist man nach dem Bringen bei der Arbeit, bis = so spät reicht es genau zur Abholzeit,
+     schluss = geht man noch später, hat das Haus schon zu. orte = Kita, Schule oder beide, dann zählt das strengere Haus. */
+  function zeitfenster(x, wege, cfg, orte) {
+    const wahl = (l, besser) => l.reduce((a, b) => a && !besser(b.t, a.t) ? a : b, null), weg = o => (wege[o] || [10, 25])[1];
+    const ab = x.bringt ? wahl(orte.map(o => ({ o, t: min(cfg.zeiten[o][0]) + weg(o) })), (p, q) => p > q) : null, bis = x.holt ? wahl(orte.map(o => ({ o, t: min(cfg.zeiten[o][1]) - weg(o) })), (p, q) => p < q) : null;
+    const zu = x.holt ? wahl(orte.filter(o => cfg.oeffnung[o][1]).map(o => ({ o, t: min(cfg.oeffnung[o][1]) - weg(o) })), (p, q) => p < q) : null;
+    return { ab: ab ? stunden(ab.t) : '', bis: bis ? stunden(bis.t) : '', schluss: zu ? stunden(zu.t) : '', abOrt: ab ? ab.o : '', bisOrt: bis ? bis.o : '' };
+  }
+  /* Die Arbeitszeit als Termine, wie sie Kollegen sehen sollen: da = an diesem Tag da, von bis. weg = früher weg oder den ganzen Tag nicht da.
+     Als Feierabend zählt die späteste eigene Zeit. Warum jemand fehlt, steht hier nicht. Feiertage und noch offene Tage kommen nicht vor. */
+  function arbeitstermine(plan, wer, arbeit, cfg, von, bis, weg) {
+    const zeiten = Object.values(arbeit.buero).filter(Boolean).map(b => b.map(min)), frueh = Math.min(...zeiten.map(b => b[0])), spaet = Math.max(...zeiten.map(b => b[1])), l = [];
+    const arbeitstag = s => plan.day(s).art !== 'frei' && cfg.arbeitstage[wer].includes(dow(s));
+    for (const s of range(von, bis)) {
+      const { art, buero: b } = dienst(plan.day(s), wer, arbeit, cfg), z = l[l.length - 1];
+      if (b) {
+        l.push({ von: s, bis: s, art: 'da', zeit: b }); if (!weg) continue;
+        if (min(b[0]) - frueh >= 60) l.push({ von: s, bis: s, art: 'weg', zeit: [stunden(frueh), b[0]] });
+        if (spaet - min(b[1]) >= 60) l.push({ von: s, bis: s, art: 'weg', zeit: [b[1], stunden(spaet)] });
+      } else if (weg && art !== 'offen' && arbeitstag(s)) if (z && z.art === 'weg' && !z.zeit && !range(add(z.bis, 1), add(s, -1)).some(arbeitstag)) z.bis = s; else l.push({ von: s, bis: s, art: 'weg' });
+    }
+    return l;
+  }
+  // Ortszeit in Deutschland als Weltzeit: "20270327T080000Z". Sommerzeit gilt vom letzten Sonntag im März, 2 Uhr, bis zum letzten Sonntag im Oktober, 3 Uhr.
+  function weltzeit(s, t) {
+    const sonntag = m => { const x = iso(Date.UTC(+s.slice(0, 4), m, 0)); return add(x, -((dow(x) + 1) % 7)); }, n = min(t), an = sonntag(3), aus = sonntag(10);
+    const sommer = (s > an || s === an && n >= 120) && (s < aus || s === aus && n < 180);
+    return new Date(ms(s) + (n - (sommer ? 120 : 60)) * 6e4).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  }
+  /* Termine aus arbeitstermine() als Kalenderdatei (iCalendar), zum Beispiel für Outlook. Die Anwesenheit steht als Hinweis über dem Tag und lässt ihn frei,
+     damit Kollegen Termine eintragen können. Abwesend heißt in Outlook OOF. worte = {da, weg, thema} */
+  function kalenderdatei(termine, { da, weg, thema }, jetzt) {
+    const kurz = s => s.replace(/-/g, ''), stempel = new Date(jetzt).toISOString().replace(/[-:]|\.\d{3}/g, ''), nr = {};
+    const teile = termine.flatMap(t => {
+      const frei = t.art === 'da', k = `${kurz(t.von)}-${t.art}`; nr[k] = (nr[k] || 0) + 1;
+      return ['BEGIN:VEVENT', `UID:${k}${nr[k]}@arbeitszeiten`, `DTSTAMP:${stempel}`, `SEQUENCE:${Math.floor(jetzt / 6e4) - 28e6}`,
+        ...(frei || !t.zeit ? [`DTSTART;VALUE=DATE:${kurz(t.von)}`, `DTEND;VALUE=DATE:${kurz(add(t.bis, 1))}`, 'X-MICROSOFT-CDO-ALLDAYEVENT:TRUE'] : [`DTSTART:${weltzeit(t.von, t.zeit[0])}`, `DTEND:${weltzeit(t.von, t.zeit[1])}`]),
+        `SUMMARY:${frei ? `${da} ${t.zeit.join(' bis ')} Uhr` : weg}`, `DESCRIPTION:${thema}`, `CATEGORIES:${thema}`, `TRANSP:${frei ? 'TRANSPARENT' : 'OPAQUE'}`, `X-MICROSOFT-CDO-BUSYSTATUS:${frei ? 'FREE' : 'OOF'}`, 'END:VEVENT'];
+    });
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Arbeitszeiten//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${thema}`, ...teile, 'END:VCALENDAR', ''].join('\r\n');
   }
   // Bürominuten der zwei Wochen eines Rhythmus. Gerechnet wird im Februar 2027, da gibt es weder Ferien noch Feiertage.
   function wochenstunden(pat, wer, arbeit, cfg) {
@@ -359,7 +417,7 @@
     return n === 1 ? mitJahr(gr[0].von, gr[0].bis) : wie(n);
   }
 
-  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, schultag, wer, abschnitte, lies, stelle, omawoche, teile, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
+  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, fuer, schultag, wer, abschnitte, lies, stelle, belege, abends, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, dienst, wochendienst, zeitfenster, arbeitstermine, weltzeit, kalenderdatei, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung 65720492d19a */
+/* Fassung a785797fe36c */
