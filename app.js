@@ -243,7 +243,7 @@ function vDich() {
   <section id="jahr"><h2>Das ganze Jahr</h2><p class="mut">Der Balken reicht vom Abholen bis zum Bringen: So lange ist ${esc(kind())} bei dir. Rechts stehen deine Bürostunden. Gelb sind Ferien, U ist ein einzelner Urlaubstag. Tippe auf eine Woche, um sie genauer zu sehen.</p>
   <div class="wkopf" aria-hidden="true"><span>Woche ab</span><span class="tage7">${P.WT.map(w => `<span>${w}</span>`).join('')}</span><span>Büro</span></div>
   ${wochen.map((w, i) => `${!i || w.slice(0, 4) !== wochen[i - 1].slice(0, 4) ? `<h3>${w.slice(0, 4)}</h3>` : ''}${wochenreihe(w, w === mo)}`).join('')}</section>
-  <div class="rest">${jahre.length ? `<section id="urlaub"><h2>Dein Urlaub für ${esc(kind())}</h2><ul class="fakten">${jahre.map(([y, u]) => `<li><b>${y}</b><span>${u.map(x => `${P.vonBis(x.von, x.bis)}: ${zahl(x.tage, 'Tag', 'Tage')}${esc(wofuer(x.von))}`).join('<br>')}<br><span class="mut">Zusammen ${u.reduce((n, x) => n + x.tage, 0)} von ${cfg.urlaub[ich]} Tagen</span></span></li>`).join('')}</ul></section>` : ''}
+  <div class="rest">${jahre.length ? `<section id="urlaub"><h2>Dein Urlaub für ${esc(kind())}</h2><ul class="fakten">${jahre.map(([y, u]) => `<li><b>${y}</b><span>${u.map(x => `${P.vonBis(x.von, x.bis)}: ${zahl(x.tage, 'Tag', 'Tage')}${esc(wofuer(x.von))}`).join('<br>')}<br><span class="mut">Zusammen ${u.reduce((n, x) => n + x.tage, 0)} von ${cfg.urlaub[ich]} Tagen</span></span></li>`).join('')}</ul>${cfg.schuleAb ? '<p class="mut">Einzelne freie Tage der Schule kommen dazu, sobald sie feststehen.</p>' : ''}</section>` : ''}
   ${gerechnet()}</div></div>`;
 }
 // Was kommt als Nächstes auf mich zu? Ein, zwei Sätze.
@@ -666,4 +666,4 @@ async function start(alt) {
 if (heim) { heim.beiNeuem = () => { if (bereit) neueDaten(); }; heim.beiZiel = t => { if (U.sheet && !tippt()) schliesse(); AKT.tab(t); }; } // beiZiel: Jemand hat auf eine Mitteilung getippt
 const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
 }
-/* Fassung 1247428db5ce */
+/* Fassung c102ee523cbf */
