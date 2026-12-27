@@ -325,4 +325,4 @@
   const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, wer, abschnitte, lies, stelle, vorschlag, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung da36392cbc41 */
+/* Fassung 580f9a9f59c0 */

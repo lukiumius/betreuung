@@ -282,7 +282,7 @@ function gerechnet() {
   const z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, k = esc(kind()), { wege = {}, pause = 0 } = D.arbeit, min = n => zahl(n, 'Minute', 'Minuten'), orte = [...(cfg.kitaBis >= P.today() ? ['kita'] : []), ...(cfg.schuleAb ? ['schule'] : [])], w = P.wochenstunden(zweiWochen(meiner), ich, D.arbeit, cfg), zwei = w[0] + w[1];
   const ort = o => { const [auf, zu] = cfg.oeffnung[o], { bringt, holt } = P.dienst({ s: '2027-02-03', m: ich, n: ich, art: 'normal', c: '', ort: o }, ich, D.arbeit, cfg); return z(o === 'kita' ? 'Kita' : 'Schule', `${zu ? `Dort ist von ${esc(auf)} bis ${esc(zu)} Uhr jemand für ${k} da. ` : ''}Du bringst ${k} um ${bringt.da} Uhr und bist um ${holt.da} Uhr wieder dort.${zu ? ` Das sind ${min(holt.puffer)} Puffer. Losfahren musst du spätestens um ${holt.spaet} Uhr.` : ''}`); };
   const wegeSatz = (i, woher) => `${woher} ${orte.filter(o => wege[o]).map(o => `${o === 'kita' ? 'zur Kita' : 'zur Schule'} ${min(wege[o][i])}`).join(', ')}.`;
-  return `<details id="gerechnet"><summary>So ist gerechnet</summary><ul class="fakten">${orte.map(ort).join('')}${orte.some(o => wege[o]) ? z('Wege', `${wegeSatz(0, 'Von zu Hause')}<br>${wegeSatz(1, 'Vom Büro')}`) : ''}${z('Büro', `${pause ? `Jeden Tag sind ${min(pause)} Pause abgezogen. ` : ''}Zwei normale Wochen ergeben zusammen ${P.stunden(zwei)} Stunden, im Schnitt ${P.stunden(Math.round(zwei / 2))} in der Woche.`)}${z('Plan', anzahl() || meine().length ? 'Deine Wünsche sind schon mit drin, auch wenn sie noch nicht abgemacht sind.' : einig() ? 'So wie ihr ihn abgemacht habt.' : 'So wie er im Entwurf steht.')}${z('Ändern', 'Andere Zeiten trägt Claude für dich ein. Diesen Bereich siehst nur du.')}</ul></details>`;
+  return `<details id="gerechnet"><summary>So ist gerechnet</summary><ul class="fakten">${orte.map(ort).join('')}${orte.some(o => wege[o]) ? z('Wege', `${wegeSatz(0, 'Von zu Hause')}<br>${wegeSatz(1, 'Vom Büro')}`) : ''}${z('Büro', `${pause ? `Jeden Tag sind ${min(pause)} Pause abgezogen. ` : ''}Zwei normale Wochen ergeben zusammen ${P.stunden(zwei)} Stunden, im Schnitt ${P.stunden(Math.round(zwei / 2))} in der Woche.`)}${z('Plan', anzahl() || meine().length ? 'Deine Wünsche sind schon mit drin, auch wenn sie noch nicht abgemacht sind.' : einig() ? 'So wie ihr ihn abgemacht habt.' : 'So wie er im Entwurf steht.')}${D.arbeit.klaeren ? z('Zu klären', esc(D.arbeit.klaeren)) : ''}${z('Ändern', 'Andere Zeiten trägt Claude für dich ein. Diesen Bereich siehst nur du.')}</ul></details>`;
 }
 
 /* ---------- Ferienplaner ---------- */
@@ -662,4 +662,4 @@ async function start(alt) {
 if (heim) { heim.beiNeuem = () => { if (bereit) neueDaten(); }; heim.beiZiel = t => { if (U.sheet && !tippt()) schliesse(); AKT.tab(t); }; } // beiZiel: Jemand hat auf eine Mitteilung getippt
 const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
 }
-/* Fassung da36392cbc41 */
+/* Fassung 580f9a9f59c0 */
