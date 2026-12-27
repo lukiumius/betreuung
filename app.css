@@ -141,3 +141,4 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#332
 @media(hover:hover) and (pointer:fine){.magnete{display:flex}.nurmaus{display:inline}.nurhand{display:none}.tag:hover{background:var(--feld)}
 .wz:not(.ziel) .wb:hover .sg{outline:3px solid var(--line);outline-offset:3px}.wahl .kz:hover,.btn:hover{filter:brightness(1.04)}}
 @media(prefers-reduced-motion:no-preference){.sucht i{animation:hopp 1.2s ease-in-out infinite}.sucht i:nth-child(2){animation-delay:.15s}.sucht i:nth-child(3){animation-delay:.3s}@keyframes hopp{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}.frisch{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(-6px)}}}
+/* Fassung 1147054ac5df */
