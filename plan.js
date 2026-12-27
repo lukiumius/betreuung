@@ -62,13 +62,13 @@
     ['weihnachten-2029', 'Weihnachtsferien 2029/30', '2029-12-20', '2030-01-04'],
     ['ostern-2030', 'Osterferien 2030', '2030-04-15', '2030-04-27']
   ].map(([id, name, from, to]) => ({ id, name, from, to }));
-  // Die Ferien aus Sicht des Kindes: Ist die Kita schon vor den Sommerferien zu Ende, beginnen sie am nächsten Werktag.
+  // Die Ferien aus Sicht des Kindes: Ist die Kita schon vor den Sommerferien zu Ende, beginnen sie am nächsten Werktag. Beginnt die Schule für das Kind erst mit seiner Einschulung, dauern sie bis dahin.
   // cfg.ferien = später dazugekommene oder geänderte Termine, sie stechen die Liste oben.
   function ferienliste({ kitaBis, schuleAb, ferien }) {
     const neu = ferien || [], alle = neu.length ? [...FERIEN.filter(f => !neu.some(x => x.id === f.id)), ...neu].sort((x, y) => x.from < y.from ? -1 : 1) : FERIEN;
     if (!kitaBis || !schuleAb) return alle;
-    const ab = add(kitaBis, dow(kitaBis) > 3 ? 7 - dow(kitaBis) : 1);
-    return alle.map(f => ab < f.from && f.from < schuleAb && schuleAb <= add(f.to, 14) ? { ...f, from: ab, kitaBis } : f);
+    const ab = add(kitaBis, dow(kitaBis) > 3 ? 7 - dow(kitaBis) : 1), bis = add(schuleAb, -1);
+    return alle.map(f => f.from < schuleAb && schuleAb <= add(f.to, 14) && (ab < f.from || bis > f.to) ? { ...f, ...(ab < f.from ? { from: ab, kitaBis } : {}), to: bis > f.to ? bis : f.to } : f);
   }
 
   /* Termine aus dem Netz prüfen, bevor sie jemand zu sehen bekommt: Nur echte Daten, die nach Monat und Länge zu den Ferien passen.
@@ -124,12 +124,12 @@
 
   /* Ein Vorschlag trägt entweder r = {from, pat} (Rhythmus, 14 Nächte ab Montag)
      oder d = {"2027-11-02": {n: "a", c: "a"}, …}: n = bei wem das Kind schläft, c = wer tagsüber betreut
-     (a, b = Elternteil mit Urlaub, g = Ganztag, oa, ob = Oma).
+     (a, b = Elternteil mit Urlaub, g = Ganztag, oa, ob = Oma). Auch n kann eine Oma sein: Dann ist das Kind ganz dort, und beide Eltern haben frei.
      Der Wert z steht für gemeinsame Tage: c = "z" heißt mit beiden zusammen, n = "z" heißt die Eltern entscheiden spontan, wo das Kind schläft.
      n = "offen" lässt einen Tag bewusst frei: Weder Tag noch Nacht sind vergeben, auch nicht nach dem Wochenrhythmus.
      Der gültige Plan wird nie gesondert gespeichert, sondern immer aus allen Vorschlägen in ihrer Reihenfolge berechnet. */
   function plan(cfg, props, closures) {
-    const rh = [], ov = {}, liste = ferienliste(cfg);
+    const rh = [], ov = {}, liste = ferienliste(cfg), einschulung = ((cfg.anlaesse || []).find(x => x.art === 'einschulung') || {}).tag;
     props.forEach((p, i) => {
       if (p.r && p.r.pat && p.r.pat.length === 14) rh.push({ from: p.r.from, mo: monday(p.r.from), pat: p.r.pat, i });
       for (const s in p.d || {}) ov[s] = { ...ov[s], ...p.d[s] };
@@ -153,6 +153,7 @@
         if (z) grund = z.label || 'Schließtag';
         else if (o === '') grund = 'Zwischen Kita und Schule';
         else if (o === 'schule' && f) grund = f.name;
+        else if (s === einschulung) grund = 'Einschulung'; // noch kein normaler Schultag
         art = grund || c ? 'betreuung' : 'normal';
       }
       return cache[s] = { s, n, m, art, c: art === 'betreuung' ? c : '', grund, ort: o, ft, ferien: f, offen: n === 'offen' || art === 'betreuung' && !c && !!(n || m) };
@@ -167,7 +168,8 @@
     return { day, night, rhythmus, urlaub, naechte, start, fest: s => !!ov[s] };
   }
 
-  const person = c => c === 'a' || c === 'b' || c === 'z', schultag = d => d.ort === 'schule' && !d.grund && d.art !== 'frei'; // Auch wenn jemand Urlaub hat, geht das Kind an diesen Tagen in die Schule
+  const person = c => c === 'a' || c === 'b' || c === 'z', oma = c => c === 'oa' || c === 'ob', bei = c => person(c) || oma(c); // bei = dort kann das Kind auch schlafen
+  const schultag = d => d.ort === 'schule' && !d.grund && d.art !== 'frei'; // Auch wenn jemand Urlaub hat, geht das Kind an diesen Tagen in die Schule
   // Wem gehört ein Tag? Wer am Tag betreut, sonst bei wem das Kind abends ist. "offen" = noch niemand
   const wer = d => d.art === 'betreuung' ? d.c || (d.offen ? 'offen' : '') : d.n;
 
@@ -187,25 +189,45 @@
      "" = noch offen, w = wie in jeder Woche, ? = die Tage sind verschieden. */
   function lies(von, bis, plan) {
     const tage = range(von, bis).map(plan.day), pflege = tage.filter(d => d.art === 'betreuung'), c = new Set(pflege.map(d => d.c));
-    if (!pflege.length) { const n = tage[0].n, ganz = person(n) && tage.every(d => d.n === n) && tage.some(d => plan.rhythmus(d.s) !== n); return { wer: ganz ? n : 'w', nachts: ganz }; }
+    if (tage.every(d => d.n === 'offen')) return { wer: '', nachts: false };
+    if (!pflege.length) { const n = tage[0].n, ganz = bei(n) && tage.every(d => d.n === n) && tage.some(d => plan.rhythmus(d.s) !== n); return { wer: ganz ? n : 'w', nachts: ganz }; }
     const w = [...c][0], normal = tage.some(d => d.art === 'normal'); // Schultage gehören nur dazu, wenn das Kind die ganze Zeit bei derselben Person ist.
-    if (c.size > 1 || normal && !(person(w) && tage.every(d => d.n === w))) return { wer: '?', nachts: false };
-    return { wer: w, nachts: person(w) && pflege.every(d => d.n === w) };
+    if (c.size > 1 || normal && !(bei(w) && tage.every(d => d.n === w))) return { wer: '?', nachts: false };
+    return { wer: w, nachts: bei(w) && pflege.every(d => d.n === w) };
   }
   /* Einen Abschnitt neu vergeben, w wie bei lies(). nurTag = nur die Betreuung am Tag.
-     Schultage bleiben Schultage, die Kita darf ausfallen. War der Abschnitt ganz bei einer Person und ist es nicht mehr,
+     Schultage bleiben Schultage, die Kita darf ausfallen. War der Abschnitt ganz bei einer Person oder bei einer Oma und ist es nicht mehr,
      gilt nachts wieder der Wochenrhythmus, ebenso wenn offene Tage nur am Tag vergeben werden.
      Gemeinsame Nächte (z) ändern sich nur mit ihrem eigenen Abschnitt. */
   function stelle(von, bis, w, plan, nurTag) {
-    const alt = lies(von, bis, plan), ganz = person(w) && !nurTag, d = {};
+    const alt = lies(von, bis, plan), ganz = bei(w) && !nurTag, warOma = range(von, bis).some(s => oma(plan.night(s))), d = {};
     for (const s of range(von, bis)) {
       const x = plan.day(s), e = d[s] = {};
       if (x.art !== 'frei') {
-        if (person(w) ? x.grund || x.ort === 'kita' : x.grund && w !== 'w') e.c = w;
+        if (bei(w) ? x.grund || x.ort === 'kita' : x.grund && w !== 'w') e.c = w;
         else if (x.c && !x.grund) e.c = '';
       }
       if (x.n === 'z' && alt.wer !== 'z') continue;
-      if (ganz) e.n = w; else if (alt.nachts || w && x.n === 'offen') e.n = plan.rhythmus(s);
+      if (ganz) e.n = w; else if (alt.nachts || warOma || w && x.n === 'offen') e.n = plan.rhythmus(s);
+    }
+    return d;
+  }
+  // Eine Woche bei der Oma w: Von Montagmorgen bis Freitagabend, auch nachts. Das Wochenende danach übernimmt we. Ohne Angabe ist es der Elternteil, der ohnehin dran ist.
+  function omawoche(von, bis, w, plan, we) {
+    const d = stelle(von, bis, w, plan);
+    for (const s in d) if (dow(s) > 3 && we !== w) d[s].n = we || plan.rhythmus(s);
+    return d;
+  }
+  /* Einen Abschnitt aufteilen: Nur diese Tage neu vergeben, w wie bei lies(). Was zusammenhängt, zählt als ein Stück.
+     Tag und Nacht gehören zusammen. Nur wenn an ein, zwei Tagen bisher bloß der Tag vergeben war (Ganztag, Kita, Oma), geht es auch weiter bloß um den Tag.
+     Kommt niemand für die Nacht infrage, zum Beispiel beim Ganztag, bleibt sie, wie sie ist. nurTag = Es ist ausdrücklich so oder so gewollt. */
+  function teile(tage, w, plan, nurTag) {
+    const d = {}, stuecke = [];
+    for (const s of [...tage].sort()) { const x = stuecke[stuecke.length - 1]; if (x && add(x[1], 1) === s) x[1] = s; else stuecke.push([s, s]); }
+    for (const [von, bis] of stuecke) {
+      const l = range(von, bis).map(plan.day), bloss = l.length < 3 && l.every(x => x.art === 'betreuung' ? x.c && x.c !== x.n : x.art === 'normal' && x.ort === 'kita');
+      if (bei(w)) Object.assign(d, stelle(von, bis, w, plan, nurTag ?? bloss));
+      else for (const x of l) d[x.s] = { ...stelle(x.s, x.s, w, plan)[x.s], n: person(x.n) && x.art !== 'frei' ? x.n : plan.rhythmus(x.s) };
     }
     return d;
   }
@@ -256,14 +278,14 @@
   function gruppen(d, vorher, nachher) {
     const reihe = l => l.filter((x, i) => x && x !== l[i - 1]), l = [], wem = s => wer(nachher.day(s));
     for (const s of Object.keys(d).sort()) {
-      const z = l[l.length - 1], luecke = z && monday(z.bis) === monday(s) ? range(add(z.bis, 1), add(s, -1)) : null;
+      const z = l[l.length - 1], luecke = z && monday(z.bis) === monday(s) && !(wem(z.bis) !== wem(s) && (oma(wem(z.bis)) || oma(wem(s)))) ? range(add(z.bis, 1), add(s, -1)) : null; // Oma und Wochenende sind zwei Zeilen
       if (luecke && luecke.every(x => wem(x) === wem(s) && wem(x) === wem(z.bis))) z.bis = s; else l.push({ von: s, bis: s });
     }
     for (const z of l) {
       const tage = range(z.von, z.bis), amTag = tage.some(s => d[s] && d[s].c !== undefined);
       const wessen = plan => { const x = tage.map(plan.day), pflege = amTag ? x.filter(y => y.art === 'betreuung') : []; return reihe(pflege.length ? pflege.map(wer) : x.map(y => y.n)); };
-      const neu = wessen(nachher), pflege = amTag ? tage.map(nachher.day).filter(x => x.art === 'betreuung' && person(x.c)) : [], nurTag = pflege.some(x => x.c !== x.n);
-      if (amTag && !nurTag && neu.length === 1 && person(neu[0])) for (const k of [-1, 1]) // Tage am Rand der Woche, die ohnehin schon so sind, gehören dazu.
+      const neu = wessen(nachher), pflege = amTag ? tage.map(nachher.day).filter(x => x.art === 'betreuung' && bei(x.c)) : [], nurTag = pflege.some(x => person(x.c) && x.c !== x.n) || pflege.some(x => oma(x.c)) && !pflege.some(x => oma(x.c) && x.c === x.n);
+      if (amTag && !nurTag && neu.length === 1 && bei(neu[0])) for (const k of [-1, 1]) // Tage am Rand der Woche, die ohnehin schon so sind, gehören dazu.
         for (let e = k < 0 ? 'von' : 'bis', x; (x = add(z[e], k)) && monday(x) === monday(z.von) && wem(x) === neu[0]; ) z[e] = x;
       Object.assign(z, { alt: wessen(vorher), neu, amTag, ohneKita: pflege.some(x => !x.grund), nurTag });
     }
@@ -273,6 +295,19 @@
       return o;
     }, []);
   }
+
+  /* ---------- Besondere Tage ---------- */
+  /* Geburtstage und die Einschulung aus den festen Angaben: cfg.anlaesse = [{name, art: geburtstag oder einschulung, tag, jahr, hinweis}].
+     tag = "05-12" gilt jedes Jahr, "2027-09-02" einmal. jahr = Geburtsjahr, daraus wird alter. */
+  function anlaesse(cfg, von, bis) {
+    const l = [];
+    for (const x of cfg.anlaesse || []) for (let y = +von.slice(0, 4); y <= +bis.slice(0, 4); y++) {
+      const s = x.tag.length > 5 ? x.tag : `${y}-${x.tag}`; if (s.slice(0, 4) === String(y) && von <= s && s <= bis) l.push({ ...x, s, ...(x.jahr ? { alter: y - x.jahr } : {}) });
+    }
+    return l.sort((x, y) => x.s < y.s ? -1 : 1);
+  }
+  // Werktage außerhalb der Ferien, an denen das Kind weder in die Kita noch in die Schule geht: Feiertage, Schließtage, einzelne Urlaubstage
+  const freieTage = (plan, von, bis) => range(von, bis).filter(s => dow(s) < 5).map(plan.day).filter(d => !d.ferien && d.art !== 'normal' && !schultag(d)).map(d => ({ s: d.s, name: d.ft || d.grund || 'Urlaub' }));
 
   /* ---------- Der Alltag einer Person: Kind und Arbeit ---------- */
   const min = t => { const [h, m] = t.split(':'); return h * 60 + +m; }, stunden = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; // "8:30" und 510
@@ -323,7 +358,7 @@
     return n === 1 ? mitJahr(gr[0].von, gr[0].bis) : wie(n);
   }
 
-  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, schultag, wer, abschnitte, lies, stelle, vorschlag, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
+  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, schultag, wer, abschnitte, lies, stelle, omawoche, teile, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung c102ee523cbf */
+/* Fassung 6beea173d1c3 */
