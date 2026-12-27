@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://pbonridvrltwbnzkdkzo.supabase.co https://openholidaysapi.org; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#d9f0ff">
+<meta name="apple-mobile-web-app-title" content="Betreuung">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="symbol-192.png">
+<link rel="apple-touch-icon" href="symbol-180.png">
+<title>Betreuungskalender</title>
+<link rel="stylesheet" href="schrift.css?v=78b25610af7c">
+<link rel="stylesheet" href="app.css?v=78b25610af7c">
+<link rel="stylesheet" href="heim.css?v=78b25610af7c">
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 104 48" aria-hidden="true">
+    <path d="M33 18q19 15 38 0" fill="none" stroke="#33254a" stroke-width="1.5"/>
+    <path d="M39 22l7 2.6-5 5zM49 25.300l7-.2-3.600 6.400zM59 24.400l6.500-3.200.4 7z" fill="#cfb5f7"/><path d="M49 25.300l7-.2-3.600 6.400z" fill="#8edba9"/>
+    <path d="M8 22h24v26H8z" fill="#6ec3f4"/><path d="M27 22h5v26h-5z" fill="#3e9fdb"/><path d="M3 24 20 7l17 17z" fill="#d6336c"/><path d="M15 48V36a4 4 0 0 1 8 0v12z" fill="#33254a"/><circle cx="19.500" cy="18" r="2.600" fill="#fff"/>
+    <path d="M72 22h24v26H72z" fill="#ffcf4d"/><path d="M91 22h5v26h-5z" fill="#e9a81c"/><path d="M67 24 84 7l17 17z" fill="#d6336c"/><path d="M79 48V36a4 4 0 0 1 8 0v12z" fill="#33254a"/><circle cx="83.500" cy="18" r="2.600" fill="#fff"/>
+  </svg>
+  <h1>Betreuungskalender</h1>
+</header>
+<nav id="tabs" aria-label="Bereiche"></nav>
+<main id="main"><p class="leer">Der Kalender wird geladen …</p></main>
+<div id="bar" hidden></div>
+<dialog id="sheet" aria-labelledby="sheet-titel"></dialog>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script src="plan.js?v=78b25610af7c"></script>
+<script src="heim.js?v=78b25610af7c"></script>
+<script src="app.js?v=78b25610af7c"></script>
+</body>
+</html>

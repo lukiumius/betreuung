@@ -1,0 +1,143 @@
+/* Betreuungskalender: Hell und bunt wie Bauklötze, auf jedem Gerät gleich hell. Jede Farbe hat eine Kante (2) und einen hellen Ton (h). */
+:root{color-scheme:light;--ink:#33254a;--mut:#685b7e;--line:#e3dcee;--feld:#f5f1fb;--akt:#d6336c;--akt2:#a61f4f;--akth:#fdeaf1;
+  --a:#6ec3f4;--a2:#3e9fdb;--ah:#def1fd;--b:#ffcf4d;--b2:#e9a81c;--bh:#fff3cf;--z:#cfb5f7;--z2:#a688de;--zh:#f1e9fe;
+  --g:#a9e5c0;--g2:#69c08f;--gh:#e2f7ea;--o:#ffc4a8;--o2:#ec9872;--oh:#ffe9de;
+  --rund:Fredoka,"Atkinson Hyperlegible",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,ul,ol{margin:0}h1,h2,h3,button,summary{font-family:var(--rund);font-weight:600}
+h1{flex:1;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h2{font-size:23px;line-height:1.15}h3{font-size:19px;line-height:1.25}
+button,input,textarea{font-size:inherit;color:inherit}input,textarea{font-family:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+svg{display:block;flex:none}.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ic.mond{width:31px;height:20px;fill:#fff;stroke-width:1.700;overflow:visible}
+.mut{color:var(--mut)}.leer{padding:32px 16px;color:var(--mut);text-align:center}
+.reihe{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* Himmel und Wiese */
+header{display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 14px 0;background:linear-gradient(#d9f0ff,#f3faff);border-bottom:7px solid #8fd672;--claude-color:var(--ink)}
+header svg{width:104px;height:48px;align-self:flex-end}
+main{flex:1;overflow-y:auto;overflow-x:clip;overflow-anchor:none;-webkit-overflow-scrolling:touch}
+.inh{max-width:1120px;margin:0 auto;padding:16px 14px 32px}.schmal{max-width:720px}
+
+/* Bereiche: Auf dem Handy unten, am Rechner oben */
+nav{order:9;display:flex;border-top:2px solid var(--line);background:#fff;padding:0 4px env(safe-area-inset-bottom,0)}
+nav button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap}
+nav .ic{width:30px;height:28px;padding:2px 3px;border-radius:14px;box-sizing:content-box;padding-inline:12px;width:24px;height:24px}
+nav button[aria-current]{color:var(--ink);font-weight:600}nav button[aria-current] .ic{background:var(--b)}
+.zahl{min-width:21px;padding:0 6px;border-radius:11px;background:var(--akt);color:#fff;font:600 13px/21px var(--rund);text-align:center}
+nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
+
+/* Knöpfe zum Drücken */
+.btn{font-family:var(--rund);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:9px 18px 12px;border-radius:14px;border:2px solid var(--line);background:#fff;box-shadow:inset 0 -4px 0 var(--line);font-size:17px;line-height:1.15;text-align:center}
+.btn.voll{background:var(--akt);border-color:var(--akt);box-shadow:inset 0 -4px 0 var(--akt2);color:#fff}
+.btn:active,.wahl .kz:active{transform:translateY(2px);box-shadow:none}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.rund{width:50px;padding:0 0 3px}
+.link{min-height:44px;font:700 17px/1.3 "Atkinson Hyperlegible",system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;text-align:left}
+
+/* Klötze: Wer hat das Kind? */
+.kz{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;border:2px solid transparent;padding:2px 6px 4px;font:600 15px/1.1 var(--rund);color:var(--ink);text-align:center}
+.a{--x:var(--a);--x2:var(--a2);--xh:var(--ah)}.b{--x:var(--b);--x2:var(--b2);--xh:var(--bh)}.z{--x:var(--z);--x2:var(--z2);--xh:var(--zh)}.g{--x:var(--g);--x2:var(--g2);--xh:var(--gh)}.o{--x:var(--o);--x2:var(--o2);--xh:var(--oh)}
+.kz,.bd{background:var(--x);box-shadow:inset 0 -4px 0 var(--x2)}
+.offen,.kita{color:var(--mut);box-shadow:none}.offen{background:#fff;border:2.500px dashed #b3a5c9}.kita{background:var(--feld);font-weight:500}
+.neu,.vor{background:var(--xh,#fff);border:2.500px dashed var(--x2,#b3a5c9);box-shadow:none}
+.tn{display:inline-flex;min-height:32px;padding-inline:12px}
+
+/* Hinweis oben */
+.hinweis{background:var(--akth);padding:10px 14px}.hinweis>div{max-width:1092px;margin:0 auto;display:flex;align-items:center;gap:12px}.hinweis p{flex:1}.hinweis .btn{flex:none;max-width:46%}
+.hinweis.ja{background:var(--gh);padding-block:7px}.hinweis.ja>div{justify-content:center}.hinweis.ja p{flex:none;display:flex;gap:6px;font-weight:700}
+
+/* Vorschau eines anderen Modells: Lila heißt, es zählt nicht */
+.hinweis.schau{background:var(--zh)}.hinweis.schau>div{max-width:692px}.hinweis.schau .reihe{margin-top:8px}.hinweis.schau .btn{max-width:none;flex:1 1 140px;min-height:44px;padding:6px 8px 9px;font-size:16px}
+.unten{margin-top:16px;text-align:center}.unten p{margin-top:8px}
+.modell{border:2px solid var(--line);border-radius:20px;padding:14px;margin-top:14px}.modell h3{font-size:23px}.modell .zt{margin:8px 0 14px}.modell .btn{width:100%}.modell .zt .ic{width:21px;height:21px}
+.da{display:inline-flex;align-items:center;gap:6px;padding:3px 12px 3px 8px;border-radius:14px;background:var(--gh);font-weight:700;font-size:16px}.da .ic{width:19px;height:19px;stroke-width:3.200;color:#2e8a5b}
+
+/* Kalender */
+.kopf{display:flex;align-items:center;gap:8px;margin-bottom:8px}.kopf h2{flex:1;text-align:center;font-size:25px}
+.kal{margin:0 -4px}.wt,.wo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.wt{font-size:15px;color:var(--mut);text-align:center;padding-bottom:2px}.wt span:last-child{color:var(--akt)}
+.tag{height:94px;border-radius:12px;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:4px 1.500px;position:relative;font-size:17px;font-weight:500}
+.tag.fe{background:#fffae3;border-radius:0}.tag.rot .nr{color:var(--akt)}.tag.an{background:var(--feld);border-radius:12px 12px 0 0}
+.nr{align-self:center;min-width:26px;line-height:22px;border-radius:11px}.tag.an .nr{background:var(--ink);color:#fff}.tag.jetzt .nr{background:var(--akt);color:#fff}
+.tag>.ic{position:absolute;top:5px;right:1px;width:16px;height:16px;color:var(--akt);stroke-width:2.600}.tag.an>.ic,.tag.jetzt>.ic{right:-3px}
+/* Ein Tag aus Bauklötzen: Unten mit Mond die Nacht, darüber, wer das Kind vorher hat */
+.bd{display:flex;align-items:center;justify-content:center;border-radius:9px;border:2px solid transparent;padding-bottom:3px;font:600 14.500px/1 var(--rund);color:var(--ink);white-space:nowrap;overflow:hidden}
+.bd.neu,.bd.vor{padding-bottom:0;border:2.500px dashed var(--x2)}.bd.offen{padding-bottom:0;border:2.500px dashed #b3a5c9;background:#fff;box-shadow:none;color:var(--mut);font-size:13px}
+.morgens{flex:none;height:19px;border-radius:7px;border-width:0;font-size:13px}.morgens.neu,.morgens.vor{border-width:2px}
+.nachts{flex:1;flex-direction:column;gap:3px}.morgens+.nachts{gap:1px}.morgens+.nachts .mond{width:26px;height:17px}
+.probe{display:flex;flex-direction:column;gap:2px;height:62px;width:64px;justify-self:center}
+.dazu{display:grid;gap:4px;margin-top:12px}.dazu>*{display:flex;align-items:center;gap:8px;font-size:16px}.dazu .bildchen{width:30px;height:30px}.dazu .link{min-height:0}.dazu button{min-height:44px}.dazu .ic{width:20px;height:20px;color:var(--akt);margin:0 5px}.dazu i{width:30px;height:16px;flex:none;border-radius:6px;border:2.500px dashed var(--mut)}.dazu .zwei{height:24px;border:0;background:linear-gradient(var(--b) 36%,#fff 36% 44%,var(--a) 44%)}.dazu .mond{width:30px;height:20px;color:var(--ink);margin:0}.dazu b{width:30px;flex:none;text-align:center;font:600 19px/1 var(--rund)}
+.tipp{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--feld);text-align:center}
+
+/* Aufgeklappter Tag, aufgeklappte Woche */
+#karte{background:var(--feld);border-radius:16px;padding:14px;margin-bottom:10px;position:relative}
+.wo:has(+#karte) .tag.an{box-shadow:0 14px 0 var(--feld)}/* Der gewählte Tag sitzt wie ein Reiter auf seinem Kasten */
+.ko{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}.ko h3{flex:1;padding-top:7px}.ko .btn{min-height:44px;width:44px}
+.zt{list-style:none;padding:0;display:grid;gap:9px}.zt li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:start}.zt .ic{color:var(--mut);margin-top:1px;justify-self:center}.zt .mond{width:30px;height:20px;margin-top:2px}
+.lage{margin-top:10px;font-size:16px;color:var(--mut)}.lage b{color:var(--ink)}.lage .ic{display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:4px;color:#2e8a5b;stroke-width:3.200}#karte .link{min-height:30px;padding:4px 0}
+.frage{margin:16px 0 8px;font-weight:700}
+.wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.wahl .kz{min-height:54px;font-size:17px;border-radius:13px;padding:4px 8px 8px}.wahl .kz .ic{width:20px;height:20px;stroke-width:3.200}
+.wahl .kz[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.wahl .weit{background:#fff;border-color:var(--line);box-shadow:inset 0 -4px 0 var(--line)}.wahl .weit[aria-pressed=true]{background:var(--b);border-color:var(--b);box-shadow:inset 0 -4px 0 var(--b2)}
+.wahl.vier{grid-template-columns:1fr 1fr}
+.haken{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:8px}.haken input{width:26px;height:26px;margin:0;accent-color:var(--akt);flex:none}
+.notiz{margin-top:8px;padding:9px 12px;border-radius:12px;background:#fff;overflow-wrap:anywhere;white-space:pre-wrap}.notiz small{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:var(--mut)}
+details{margin-top:10px}summary{display:flex;align-items:center;min-height:46px;cursor:pointer;list-style:none;font-weight:500}summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:9px;height:9px;margin:0 12px 0 4px;border:solid var(--akt);border-width:0 3px 3px 0;transform:rotate(-45deg);transition:transform .15s}details[open]>summary::before{transform:rotate(45deg)}
+
+/* Ferienplaner */
+.ankopf{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}.ankopf p{flex:1 1 300px}.nurmaus{display:none}
+.magnete{display:none;flex-wrap:wrap;position:sticky;top:0;z-index:5;gap:10px;align-items:center;justify-content:center;padding:10px;margin:0 -10px 14px;background:#fffffff2;border-bottom:2px solid var(--line)}
+.magnet{min-width:112px;min-height:46px;font-size:17px;border-radius:13px;padding-bottom:8px;cursor:grab;touch-action:none;user-select:none}
+.flug{position:fixed;left:0;top:0;z-index:50;pointer-events:none;box-shadow:inset 0 -4px 0 var(--x2),0 10px 18px #33254a40;cursor:grabbing}
+.raster{display:grid;gap:14px;align-items:start}
+.fk{container-type:inline-size;border:2px solid var(--line);border-radius:20px;padding:12px}
+.fk header{all:unset;display:flex;align-items:center;gap:10px;margin-bottom:6px}.bildchen{width:46px;height:46px}
+.fk .wt{margin-left:100px;font-size:14px}.fk .wt span:last-child{color:var(--mut)}
+.wb{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;width:100%;min-height:52px;padding:3px 0;border-radius:12px;font:400 16px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;text-align:left}
+.sg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;border-radius:9px}.sg .kz{min-height:42px;padding:0 0 3px;font-size:clamp(12.500px,3.900cqi,15px);white-space:nowrap;overflow:hidden}.sg .lang{display:none;font-weight:600}.sg .kurz{font-weight:600}
+@container(min-width:440px){.sg .lang{display:inline}.sg .kurz{display:none}}
+.wz.ziel .wb .sg{outline:4px solid var(--akt);outline-offset:3px}
+.statt{margin:-1px 0 6px 100px;font-size:15px;color:var(--mut)}.statt .ic{display:inline-block;width:18px;height:18px;vertical-align:-4px;margin-right:5px;color:var(--akt)}
+.fk #karte{margin-top:4px}
+#spaeter{margin-top:18px}#spaeter .raster{margin-top:8px}#zahlen{margin-top:14px;border-top:2px solid var(--line);padding-top:6px}#zahlen p{margin-top:8px}
+.fakten{list-style:none;padding:0;margin-top:8px}.fakten li{display:grid;grid-template-columns:minmax(92px,30%) minmax(0,1fr);gap:12px;padding:9px 0;border-top:2px solid var(--line)}
+
+/* Vorschläge */
+.vs{border:2px solid var(--line);border-radius:20px;padding:14px;margin:12px 0 22px}.vs.dran{border:3px solid var(--akt)}.vs h3{margin:10px 0 4px}.vs>.reihe{margin-top:14px}
+.azs{list-style:none;padding:0;margin-top:10px}.az{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 0;border-top:2px solid var(--line);position:relative}.az p{flex:1 1 100%;font-weight:700}.az .ic{color:var(--mut)}.az small{font-size:15px;color:var(--mut)}
+.az.mitweg{padding-right:52px}.weg{position:absolute;right:0;top:50%;margin-top:-22px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--akt)}
+.zitat{margin-top:10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.komm{margin-top:10px;padding:9px 12px;border-radius:12px;background:var(--feld);overflow-wrap:anywhere;white-space:pre-wrap}.komm small{display:flex;justify-content:space-between;font-size:15px;color:var(--mut)}
+.leerbild{text-align:center;padding:26px 8px 10px}.leerbild svg{width:150px;height:auto;margin:0 auto 14px}.leerbild h2{margin-bottom:8px}.leerbild .reihe{justify-content:center;margin-top:16px}
+
+/* Hilfe */
+.schritte{list-style:none;padding:0;display:grid;gap:14px;margin:14px 0 26px}.schritte li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}.schritte .kz{min-height:44px;font-size:14px}.schritte .btn{min-height:46px;padding:4px 6px 8px;font-size:14px}
+.muster{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 12px}.muster>*{min-height:44px}.muster>span{min-height:0;text-align:center;font-size:15px;color:var(--mut)}
+.schmal>section+section{margin-top:30px}
+
+/* Fenster */
+label{display:block;font-weight:700;margin-top:16px}label small{font-weight:400;color:var(--mut);font-size:15px;display:block}
+input:not([type=checkbox]),textarea{width:100%;min-height:50px;padding:10px 12px;font-size:17px;border:2px solid #b3a5c9;border-radius:12px;background:#fff;margin-top:6px}textarea{min-height:88px;resize:vertical}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:600px;max-height:92dvh;background:#fff;color:var(--ink);border-radius:22px 22px 0 0;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#33254a80}
+.st{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:2px solid var(--line)}.st h2{flex:1}
+.sb{padding:12px 14px 20px;overflow-y:auto;overscroll-behavior:contain}.sf{display:flex;flex-wrap:wrap;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--line)}.sf .btn{flex:1 1 150px}
+.sb a{color:var(--akt2);font-weight:700}.sf:empty{display:none}.sucht{display:flex;gap:8px;justify-content:center;padding:26px 0 14px}.sucht i{width:34px;height:34px;border-radius:9px;background:var(--x);box-shadow:inset 0 -4px 0 var(--x2)}
+#bar{order:8;border-top:4px solid var(--akt);background:#fff;padding:9px 14px}#bar>div{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}#bar p{flex:1;line-height:1.3}#bar .btn{flex:none;max-width:44%}
+#toast{position:fixed;inset:auto;left:14px;right:14px;top:calc(8px + env(safe-area-inset-top,0px));margin:0 auto;width:auto;max-width:460px;border:3px solid var(--akt);background:#fff;color:var(--ink);font-weight:700;border-radius:14px;padding:10px 14px;box-shadow:0 8px 20px #33254a33;opacity:0;pointer-events:none;text-align:center}#toast.an{opacity:1}
+
+@media(min-width:760px){
+  nav{order:0;border-top:0;border-bottom:2px solid var(--line);justify-content:center;gap:6px}nav button{flex:none;flex-direction:row;gap:4px;padding:0 16px;font-size:17px;min-height:54px}nav .zahl{position:static;margin-left:4px}
+  .inh{padding:22px 20px 48px}dialog{margin:auto;border-radius:22px}
+  .tag{height:104px;padding-inline:2.500px}.tag.an>.ic,.tag.jetzt>.ic{right:1px}.bd{font-size:17px}.morgens{height:24px;font-size:15px}.nachts,.morgens+.nachts{flex-direction:row;gap:7px}.probe{width:96px}.morgens+.nachts .mond{width:31px;height:20px}.kal #karte{padding:18px 20px}
+  .raster{grid-template-columns:1fr 1fr;gap:18px}.fk{padding:16px}.wb{grid-template-columns:116px minmax(0,1fr)}.fk .wt,.statt{margin-left:124px}
+  .wahl.vier{grid-template-columns:repeat(4,1fr)}.fk .wahl.vier{grid-template-columns:1fr 1fr}
+}
+@media(hover:hover) and (pointer:fine){.magnete{display:flex}.nurmaus{display:inline}.nurhand{display:none}.tag:hover{background:var(--feld)}
+.wz:not(.ziel) .wb:hover .sg{outline:3px solid var(--line);outline-offset:3px}.wahl .kz:hover,.btn:hover{filter:brightness(1.04)}}
+@media(prefers-reduced-motion:no-preference){.sucht i{animation:hopp 1.2s ease-in-out infinite}.sucht i:nth-child(2){animation-delay:.15s}.sucht i:nth-child(3){animation-delay:.3s}@keyframes hopp{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}.frisch{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(-6px)}}}

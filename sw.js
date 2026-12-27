@@ -1,0 +1,30 @@
+/* Hält die App auf dem Gerät bereit, auch ohne Netz, und zeigt Mitteilungen. Eine neue Fassung kommt immer als Ganzes: Erst wenn alle ihre Dateien da sind,
+   löst sie die alte ab. */
+const FASSUNG = '78b25610af7c', DATEIEN = ["./","plan.js?v=78b25610af7c","heim.js?v=78b25610af7c","app.js?v=78b25610af7c","app.css?v=78b25610af7c","heim.css?v=78b25610af7c","schrift.css?v=78b25610af7c","manifest.webmanifest","einladung.webmanifest","symbol-180.png","symbol-192.png","symbol-512.png","symbol-maske.png","zeichen.png","schrift/atkinson-400.woff2","schrift/atkinson-700.woff2","schrift/fredoka-500.woff2","schrift/fredoka-600.woff2"], LAGER = 'betreuung-' + FASSUNG;
+
+addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(LAGER); await c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' })));
+  // Kurz nach dem Hochladen kann der Server die Seite noch im alten Stand ausliefern. Dann lieber später noch einmal.
+  if (!(await (await c.match('./')).text()).includes(FASSUNG)) { await caches.delete(LAGER); throw new Error('Die neue Fassung ist noch nicht ganz da.'); }
+  await skipWaiting();
+})()));
+addEventListener('activate', e => e.waitUntil((async () => {
+  for (const n of await caches.keys()) if (n.startsWith('betreuung-') && n !== LAGER) await caches.delete(n);
+  await clients.claim();
+})()));
+addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.open(LAGER).then(c => c.match(e.request.mode === 'navigate' ? './' : e.request)).then(r => r || fetch(e.request)));
+});
+
+addEventListener('push', e => {
+  let n = null; try { n = e.data.json().notification; } catch { /* Neuere iPhones haben sie schon gelesen */ }
+  e.waitUntil(Promise.all([
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.forEach(c => c.postMessage('neu'))), // Ist die App offen, holt sie gleich den neuen Stand
+    n && !e.notification && registration.showNotification(n.title, { body: n.body, tag: n.tag, lang: 'de', icon: 'symbol-192.png', badge: 'zeichen.png', data: n.navigate }) // e.notification: Das iPhone zeigt sie selbst
+  ]));
+});
+addEventListener('notificationclick', e => {
+  const ziel = e.notification.data || './'; e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(([c]) => c ? c.focus().then(() => c.postMessage({ ziel })) : clients.openWindow(ziel)));
+});
