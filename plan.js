@@ -90,13 +90,14 @@
   const STANDARD = {
     child: 'Kind', names: { a: 'Elternteil A', b: 'Elternteil B' }, omas: { a: 'Oma A', b: 'Oma B' },
     kitaBis: '', schuleAb: '',
-    zeiten: { kita: ['8:00', '15:20'], schule: ['8:00', '16:00'] },
+    zeiten: { kita: ['8:00', '15:20'], schule: ['8:00', '16:00'] }, // wann wir bringen und abholen
+    oeffnung: { kita: ['', ''], schule: ['', ''] }, // wann dort jemand auf das Kind aufpasst: von, bis
     urlaub: { a: 30, b: 30 }, arbeitstage: { a: [0, 1, 2, 3, 4], b: [0, 1, 2, 3, 4] }
   };
   function config(c) {
     c = c || {};
     const z = { ...STANDARD, ...c };
-    for (const k of ['names', 'omas', 'zeiten', 'urlaub', 'arbeitstage']) z[k] = { ...STANDARD[k], ...(c[k] || {}) };
+    for (const k of ['names', 'omas', 'zeiten', 'oeffnung', 'urlaub', 'arbeitstage']) z[k] = { ...STANDARD[k], ...(c[k] || {}) };
     return z;
   }
   const ort = (s, cfg) => cfg.schuleAb && s >= cfg.schuleAb ? 'schule' : !cfg.kitaBis || s <= cfg.kitaBis ? 'kita' : '';
@@ -272,6 +273,46 @@
       return o;
     }, []);
   }
+
+  /* ---------- Der Alltag einer Person: Kind und Arbeit ---------- */
+  const min = t => { const [h, m] = t.split(':'); return h * 60 + +m; }, stunden = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; // "8:30" und 510
+  /* Ein Tag aus Sicht einer Person: Wann bringt sie das Kind, wann arbeitet sie, wann holt sie es ab?
+     arbeit = {pause, wege: {kita: [von zu Hause, vom Büro], schule: …} in Minuten, buero: {keiner, abholen, bringen, beides} je nach Wegen des Tages: ["9:00", "17:00"]}.
+     Mit einer Ziffer dahinter gilt eine Bürozeit nur an diesem Wochentag (bringen4 = freitags), null heißt frei.
+     puffer = Minuten zwischen der Ankunft und dem Moment, in dem niemand mehr auf das Kind aufpasst. spaet = dann muss die Person allerspätestens losfahren. */
+  function dienst(d, wer, arbeit, cfg) {
+    const wach = d.m === wer, schlaf = d.n === wer, art = d.n === 'z' || d.c === 'z' ? 'zusammen' : d.offen ? 'offen' : d.art === 'frei' ? 'frei' : d.c === wer ? 'urlaub' : 'buero';
+    if (art !== 'buero') return { art, ort: '', wach, schlaf, bringt: null, holt: null, buero: null, minuten: 0 };
+    const { pause = 0, wege = {}, buero = {} } = arbeit || {}, ort = d.c === 'g' ? 'schule' : d.c || d.ort, haus = ort === 'schule' ? 'schule' : 'kita', zu = ort === haus ? cfg.oeffnung[haus][1] : '';
+    const [an, ab] = cfg.zeiten[haus].map(min), [hin, her] = wege[haus] || [10, 25], lage = wach && schlaf ? 'beides' : wach ? 'bringen' : schlaf ? 'abholen' : 'keiner', eigen = lage + dow(d.s), b = (eigen in buero ? buero[eigen] : buero[lage]) || null;
+    const da = Math.max(ab, b ? min(b[1]) + her : 0);
+    return { art, ort, wach, schlaf, bringt: wach ? { los: stunden(an - hin), da: stunden(an) } : null,
+      holt: schlaf ? { los: stunden(da - her), da: stunden(da), zu, puffer: zu ? min(zu) - da : null, spaet: zu ? stunden(min(zu) - her) : '' } : null,
+      buero: b, minuten: b ? min(b[1]) - min(b[0]) - pause : 0 };
+  }
+  // Bürominuten der zwei Wochen eines Rhythmus. Gerechnet wird im Februar 2027, da gibt es weder Ferien noch Feiertage.
+  function wochenstunden(pat, wer, arbeit, cfg) {
+    const p = plan({ ...cfg, kitaBis: '', schuleAb: '', ferien: [] }, [{ r: { from: '2027-01-04', pat } }], []);
+    return ['2027-02-01', '2027-02-08'].map(mo => range(mo, add(mo, 6)).reduce((n, s) => n + dienst(p.day(s), wer, arbeit, cfg).minuten, 0));
+  }
+  // Von wann bis wann ist das Kind am Stück bei einer Person oder mit beiden zusammen (n)? Der Aufenthalt, der gerade läuft, sonst der nächste. Am ersten Tag kommt das Kind, am letzten geht es.
+  function aufenthalt(plan, wer, ab) {
+    const da = s => [wer, 'z'].includes(plan.night(s)), jetzt = da(add(ab, -1)), grenze = [add(ab, -400), add(ab, 800)]; let von = jetzt ? add(ab, -1) : ab, bis;
+    while (!da(von)) { von = add(von, 1); if (von > grenze[1]) return null; }
+    const n = plan.night(von); while (plan.night(add(von, -1)) === n && von > grenze[0]) von = add(von, -1);
+    for (bis = von; plan.night(bis) === n && bis < grenze[1];) bis = add(bis, 1);
+    return { von, bis, jetzt, n };
+  }
+  // Urlaub einer Person am Stück. Wochenenden, Feiertage und freie Wochentage dazwischen trennen nicht, zählen aber nicht mit.
+  function urlaube(plan, wer, cfg, von, bis) {
+    const l = [], arbeitet = s => plan.day(s).art !== 'frei' && cfg.arbeitstage[wer].includes(dow(s));
+    for (const s of range(von, bis)) {
+      const { art, c } = plan.day(s), x = l[l.length - 1]; if (art !== 'betreuung' || c !== wer && c !== 'z' || !arbeitet(s)) continue;
+      if (x && !range(add(x.bis, 1), add(s, -1)).some(arbeitet)) { x.bis = s; x.tage++; } else l.push({ von: s, bis: s, tage: 1 });
+    }
+    return l;
+  }
+
   const mitJahr = (a, b) => (a === b ? lang(a) : vonBis(a, b)) + ' ' + b.slice(0, 4);
   // Überschrift eines Vorschlags. gr = seine Änderungen als Gruppen, ganz = Er steht für den ganzen Plan, weil noch nichts abgemacht ist.
   function titel({ r }, gr, ganz) {
@@ -281,7 +322,7 @@
     return n === 1 ? mitJahr(gr[0].von, gr[0].bis) : wie(n);
   }
 
-  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, wer, abschnitte, lies, stelle, vorschlag, unterschied, gruppen, mitJahr, titel };
+  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, wer, abschnitte, lies, stelle, vorschlag, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung 1147054ac5df */
+/* Fassung da36392cbc41 */

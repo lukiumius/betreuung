@@ -9,16 +9,17 @@
      kommentare/<id>           Antworten zu einem Vorschlag
      notizen/<id>              Notizen zu einem Tag
      data/users/<ich>/wunsch   mein Wunschplan, nur für mich sichtbar
-     data/users/<ich>/stand    bis wann ich Antworten gelesen habe */
+     data/users/<ich>/stand    bis wann ich Antworten gelesen habe
+     data/users/<ich>/arbeit   meine Bürozeiten und Wege, nur für mich sichtbar. Claude trägt sie ein, die App liest sie nur. Ohne sie fehlt der Bereich „Für dich“ */
 {
 const P = Plan, heim = window.heim, $ = s => document.querySelector(s), PERS = ['a', 'b'], DREI = ['a', 'b', 'z'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = { cfg: null, basis: [], vor: [], kom: [], not: [], zu: [], wunsch: null, ferien: null, gesehen: 0 };
+const D = { cfg: null, basis: [], vor: [], kom: [], not: [], zu: [], wunsch: null, ferien: null, arbeit: null, gesehen: 0 };
 let db = null, uid = null, ich = 'a', bereit = false, stand = '', cfg = P.config();
 /* Alles, was auf dem Bildschirm gerade eingestellt ist. Übersteht eine neue Version der Seite. v zählt hoch, wenn sich der Aufbau ändert, dann auch in web/heim.js.
    tage = aufgeklappte Tage im Kalender {von, bis, mehr}, woche = aufgeklappte Ferienwoche, w = Wunschplan, solange er noch gespeichert wird,
-   modell = Rhythmus, den jemand nur anschaut: Er liegt über dem Kalender und wird nirgends gespeichert */
-let U = { v: 3, tab: 'kalender', monat: '', gewaehlt: false, woche: '', w: null, modell: '', sheet: null };
+   modell = Rhythmus, den jemand nur anschaut: Er liegt über dem Kalender und wird nirgends gespeichert, mo = Montag der Woche unter „Für dich“ */
+let U = { v: 3, tab: 'kalender', monat: '', gewaehlt: false, woche: '', mo: '', w: null, modell: '', sheet: null };
 
 const nm = p => cfg.names[p] || '', beide = () => `${nm('a')} und ${nm('b')}`, kind = () => cfg.child;
 const andere = p => p === 'a' ? 'b' : 'a', du = () => nm(andere(ich));
@@ -34,6 +35,7 @@ const ZEICHEN = {
   kalender: '<path d="M4 8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM4 10.500h16M8.500 3v4M15.500 3v4"/>', sonne: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>',
   brief: '<path d="M3.500 8.500a2.500 2.500 0 0 1 2.500-2.500h12a2.500 2.500 0 0 1 2.500 2.500v7a2.500 2.500 0 0 1-2.500 2.500H6a2.500 2.500 0 0 1-2.500-2.500zM4.500 8l7.500 5.500L19.500 8"/>', hilfe: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.600 2.600 0 1 1 3.700 2.400c-.9.400-1.200 1-1.200 1.900M12 17v.1"/>',
   zurueck: '<path d="M14.500 5.500 8 12l6.500 6.500"/>', vor: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>', zu: '<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>', haken: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', pfeil: '<path d="M4.500 12h14M13 6.500l5.500 5.500-5.500 5.500"/>',
+  uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.500l3.500 2"/>',
   neu: '<path d="M20 11.500a8 8 0 0 0-14.500-4L3.500 9.500M3.500 4.500v5h5M4 12.500a8 8 0 0 0 14.500 4l2-2M20.500 19.500v-5h-5"/>', notiz: '<path d="M5 4.500h14v10L14 19.500H5zM14 19v-4.500h4.500"/>', frage: '<circle cx="12" cy="12" r="9" stroke-dasharray="3.500 3.500"/><path d="M10 9.800a2.200 2.200 0 1 1 3.100 2c-.8.300-1.100.8-1.100 1.500M12 16.200v.1"/>',
   haus: '<path d="M3.500 11.500 12 4.500l8.500 7M6 10v9.500h12V10"/>', mond: '<path d="M17.200 11.900A8.200 8.200 0 1 1 10.900 2.200a6.200 6.200 0 1 0 6.300 9.700z"/><path class="stern" d="M20 1.2L21.5 3.8L24.4 4.4L22.4 6.6L22.7 9.5L20 8.3L17.3 9.5L17.6 6.6L15.6 4.4L18.5 3.8z"/><path class="stern" d="M27 10.1L28.1 12L30.3 12.5L28.8 14.2L29.1 16.4L27 15.5L24.9 16.4L25.2 14.2L23.7 12.5L25.9 12z"/>', ranzen: '<path d="M6 20V10a6 6 0 0 1 12 0v10zM9.500 3.500h5M9 14h6v3.500H9z"/>'
 };
@@ -93,7 +95,7 @@ const tagwort = (plan, von, bis, amTag) => [...new Set(P.range(von, bis).map(s =
 const statt = () => einig() ? 'Abgemacht ist' : 'Im Entwurf steht';
 
 /* ---------- Bereiche ---------- */
-const TABS = [['kalender', 'Kalender', 'kalender'], ['ferien', 'Ferien', 'sonne'], ['vorschlaege', 'Vorschläge', 'brief'], ['hilfe', 'Hilfe', 'hilfe']];
+const TABS = [['kalender', 'Kalender', 'kalender'], ['dich', 'Für dich', 'uhr'], ['ferien', 'Ferien', 'sonne'], ['vorschlaege', 'Vorschläge', 'brief'], ['hilfe', 'Hilfe', 'hilfe']];
 /* Nur neu zeichnen, was sich geändert hat: Sonst ginge ein Tipp verloren, der genau dazwischenkommt.
    Tastatur und Vorlese-Programm behalten ihre Stelle, Aufgeklapptes bleibt offen. */
 const gemalt = new WeakMap();
@@ -105,9 +107,9 @@ function male(el, html) {
   if (alt) [...el.querySelectorAll('[data-act]')].find(b => k.every((x, i) => b.dataset[x] === alt[i]))?.focus({ preventScroll: true });
 }
 function zeichne() {
-  const z = antwort().length + D.vor.filter(p => kommNeu(p.id)).length;
-  male($('#tabs'), TABS.map(([k, t, b]) => `<button data-act="tab" data-v="${k}"${U.tab === k ? ' aria-current="page"' : ''}>${ic(b)}${t}${k === 'vorschlaege' && z ? `<span class="zahl" aria-label="${z} neu">${z}</span>` : ''}</button>`).join(''));
-  male($('#main'), !bereit ? `<p class="leer">${esc(stand || 'Der Kalender wird geladen …')}</p>` : (stand ? `<p class="leer">${esc(stand)}</p>` : '') + { kalender: vKalender, ferien: vFerien, vorschlaege: vVorschlaege, hilfe: vHilfe }[U.tab]());
+  const z = antwort().length + D.vor.filter(p => kommNeu(p.id)).length, hier = U.tab === 'dich' && !D.arbeit ? 'kalender' : U.tab;
+  male($('#tabs'), TABS.filter(([k]) => k !== 'dich' || D.arbeit).map(([k, t, b]) => `<button data-act="tab" data-v="${k}"${hier === k ? ' aria-current="page"' : ''}>${ic(b)}${t}${k === 'vorschlaege' && z ? `<span class="zahl" aria-label="${z} neu">${z}</span>` : ''}</button>`).join(''));
+  male($('#main'), !bereit ? `<p class="leer">${esc(stand || 'Der Kalender wird geladen …')}</p>` : (stand ? `<p class="leer">${esc(stand)}</p>` : '') + { kalender: vKalender, dich: vDich, ferien: vFerien, vorschlaege: vVorschlaege, hilfe: vHilfe }[hier]());
   leiste(); zeigeFrage();
 }
 let hakt = false;
@@ -221,6 +223,68 @@ function sModelle() {
     '<button class="btn" data-act="rhythmus">Selbst zusammenstellen</button>'];
 }
 
+/* ---------- Für dich: Kind und Büro ----------
+   Diesen Bereich gibt es nur für jemanden mit eingetragenen Arbeitszeiten. Die andere Person sieht davon nichts.
+   Er rechnet mit demselben Plan wie der Kalender: Ändert sich der, ändert sich hier alles mit. */
+const planAb = () => [P.today(), meiner.start()].sort()[1], dichAb = () => U.mo || P.monday(planAb()), dienst = s => { const d = meiner.day(s); return { d, ...P.dienst(d, ich, D.arbeit, cfg) }; };
+const dieWoche = mo => P.range(mo, P.add(mo, 6)).map(dienst), std = l => P.stunden(l.reduce((n, x) => n + x.minuten, 0)), hausName = o => o === 'kita' ? 'die Kita' : 'die Schule', fremdeHand = o => o !== 'kita' && o !== 'schule';
+function vDich() {
+  if (!meiner.start()) return '<p class="leer">Noch kein Plan. Der Grundplan fehlt noch.</p>';
+  const mo = dichAb(), so = P.add(mo, 6), l = dieWoche(mo), erste = P.monday(planAb()), wochen = Array.from({ length: 53 }, (_, i) => P.add(erste, 7 * i)), h = P.today(), zus = [...new Set(l.filter(x => x.d.ferien && x.d.art !== 'frei').map(x => x.d.ferien.name))].join(', ');
+  const zu = [...new Set(l.filter(x => x.holt?.zu).map(x => `${esc(x.holt.zu)} Uhr macht ${hausName(x.ort)} zu`))], jahre = [0, 1, 2, 3].map(i => +planAb().slice(0, 4) + i).map(y => [y, P.urlaube(meiner, ich, cfg, `${y}-01-01`, `${y}-12-31`)]).filter(([, u]) => u.length);
+  return `<div class="inh dich"><div>${naechstes()}
+  <div class="kopf"><button class="btn rund" data-act="mo" data-v="-1" aria-label="Vorige Woche">${ic('zurueck')}</button><h2>${P.vonBis(mo, so, mo.slice(0, 7) !== so.slice(0, 7))} ${so.slice(0, 4)}</h2><button class="btn rund" data-act="mo" data-v="1" aria-label="Nächste Woche">${ic('vor')}</button></div>${zus ? `<p class="mut mitte">${esc(zus)}</p>` : ''}
+  <div class="uhren" aria-hidden="true">${[8, 10, 12, 14, 16, 18].map(u => `<span style="left:${aufBahn(u * 60)}%">${u}</span>`).join('')}</div>
+  <ol class="bahnen">${l.map(bahn).join('')}</ol>
+  ${zu.length ? `<p class="legende"><i class="zu"></i>Um ${zu.join(', um ')}</p>` : ''}<p class="summe">Büro in dieser Woche: <b>${std(l)} Stunden</b></p>${U.mo && U.mo !== P.monday(planAb()) ? `<div class="mitte"><button class="btn" data-act="mo">${meiner.start() <= h ? 'Zurück zu heute' : 'Zurück zum Anfang'}</button></div>` : ''}</div>
+  <section id="jahr"><h2>Das ganze Jahr</h2><p class="mut">Der Balken reicht vom Abholen bis zum Bringen: So lange ist ${esc(kind())} bei dir. Rechts stehen deine Bürostunden, gelb sind Ferien. Tippe auf eine Woche, um sie genauer zu sehen.</p>
+  <div class="wkopf" aria-hidden="true"><span>Woche ab</span><span class="tage7">${P.WT.map(w => `<span>${w}</span>`).join('')}</span><span>Büro</span></div>
+  ${wochen.map((w, i) => `${!i || w.slice(0, 4) !== wochen[i - 1].slice(0, 4) ? `<h3>${w.slice(0, 4)}</h3>` : ''}${wochenreihe(w, w === mo)}`).join('')}</section>
+  <div class="rest">${jahre.length ? `<section id="urlaub"><h2>Dein Urlaub für ${esc(kind())}</h2><ul class="fakten">${jahre.map(([y, u]) => `<li><b>${y}</b><span>${u.map(x => `${P.vonBis(x.von, x.bis)}: ${zahl(x.tage, 'Tag', 'Tage')}`).join('<br>')}<br><span class="mut">Zusammen ${u.reduce((n, x) => n + x.tage, 0)} von ${cfg.urlaub[ich]} Tagen</span></span></li>`).join('')}</ul></section>` : ''}
+  ${gerechnet()}</div></div>`;
+}
+// Was kommt als Nächstes auf mich zu? Ein, zwei Sätze.
+function naechstes() {
+  const h = P.today(), k = esc(kind()), x = P.aufenthalt(meiner, ich, planAb()); if (!x) return '';
+  const wann = s => s === h ? 'Heute' : s === P.add(h, 1) ? 'Morgen' : `Am ${P.lang(s)},`, ins = o => fremdeHand(o) ? `zu ${esc(wer(o))}` : `in ${hausName(o)}`;
+  const kommt = y => { const d = dienst(y.von); return y.n === 'z' ? `Vom ${P.vonBis(y.von, P.add(y.bis, -1))} seid ihr zusammen für ${k} da.` : d.holt ? `${wann(y.von)} holst du ${k} um ${d.holt.da} Uhr ab.` : `${wann(y.von)} kommt ${k} zu dir.`; };
+  const geht = t => { const d = dienst(x.bis); return x.n === 'z' ? '' : d.bringt ? `${t} bringst du ${k} um ${d.bringt.da} Uhr ${ins(d.ort)}.` : d.art === 'frei' ? `${t} wechselt ${k} zu ${esc(du())}.` : ''; };
+  const danach = x.jetzt && x.bis === h && P.aufenthalt(meiner, ich, P.add(h, 1)), satz = danach ? [geht('Heute'), kommt(danach)] : x.jetzt && x.n !== 'z' ? [`${k} ist bis ${P.lang(x.bis)}, bei dir.`, geht('Dann')] : [kommt(x), x.n === 'z' ? '' : `${k} bleibt bis ${P.lang(x.bis)}, bei dir.`];
+  const [eins, zwei = ''] = satz.filter(Boolean); return `<p class="naechst ${ich}"><b>${eins}</b> ${zwei}</p>`.replace(/(\d\.) /g, '$1\u00a0'); // Tag und Monat bleiben in einer Zeile
+}
+// Ein Tag als Bahn von 7 bis 19 Uhr: Kind, Fahrt, Büro, Fahrt, Puffer, Kind
+const BAHN = [7 * 60, 19 * 60], aufBahn = m => (m - BAHN[0]) / (BAHN[1] - BAHN[0]) * 100;
+function bahn(x) {
+  const { d, art, ort, wach, schlaf, bringt, holt, buero } = x, k = esc(kind()), an = esc(du()), [von, bis] = BAHN, mitte = (von + bis) / 2, m = P.min, teile = [], worte = [], sagt = (t, seite = '') => worte.push(`<span class="${seite}">${t}</span>`);
+  const teil = (kl, a, b, t = '') => { if (b > a) teile.push(`<b class="${kl}" style="left:${aufBahn(a)}%;width:${aufBahn(b) - aufBahn(a)}%">${t}</b>`); }, klotz = (kl, t, a = von, b = bis) => teil(kl, a, b, `<span>${t}</span>${schlaf && b === bis ? ic('mond') : ''}`);
+  if (d.ft) sagt(esc(d.ft));
+  if (art === 'buero') {
+    if (bringt) { teil(ich, von, m(bringt.los)); teil('fahrt', m(bringt.los), m(buero ? buero[0] : bringt.da)); sagt(`<b>${bringt.da}</b> ${fremdeHand(ort) ? `zu ${esc(wer(ort))} ` : ''}bringen`); }
+    if (buero) teil('buero', m(buero[0]), m(buero[1]), `<span>Büro </span>${esc(buero.join('–'))}`); else if (!bringt && !holt) teil('ruhig', von, bis, 'Frei');
+    if (holt) {
+      const { da, zu } = holt; teil('fahrt', m(buero ? buero[1] : holt.los), m(da)); if (zu) teil(ich + ' puffer', m(da), m(zu)); klotz(ich, k, m(zu || da)); if (zu) teile.push(`<i class="zu" style="left:${aufBahn(m(zu))}%"></i>`);
+      sagt(`<b>${da}</b> ${fremdeHand(ort) ? `bei ${esc(wer(ort))} ` : ''}abholen${zu ? `, ${holt.puffer} Min. Puffer` : ''}`, 'rechts');
+    }
+  } else if (art === 'zusammen') klotz('z', `Mit ${an} zusammen`);
+  else if (art === 'offen') klotz('offen', d.n === 'offen' ? 'Noch offen' : 'Betreuung noch offen');
+  else if (art === 'urlaub') { klotz(ich, `Urlaub mit ${k}`); if (!wach) sagt(`${k} kommt morgens zu dir`); if (!schlaf) sagt(`Abends zu ${an}`, 'rechts'); }
+  else if (wach && schlaf) klotz(ich, `${k} ist bei dir`);
+  else if (wach) { klotz(ich, k, von, mitte); sagt(`Übergabe an ${an}`, 'rechts'); } else if (schlaf) { klotz(ich, k, mitte, bis); sagt(`${k} kommt zu dir`, 'rechts'); } else teil('ruhig', von, bis, 'Frei');
+  return `<li data-s="${d.s}"${d.s === P.today() ? ' class="jetzt"' : ''}><span class="wtag${d.ft || P.dow(d.s) === 6 ? ' rot' : ''}">${P.WT[P.dow(d.s)]} <span>${+d.s.slice(8)}.</span></span><div class="bahn">${teile.join('')}</div>${worte.length ? `<p>${worte.join('')}</p>` : ''}${notizen(d.s).map(n => `<p class="mut nz">${ic('notiz')}<span>${esc(n.text)}</span></p>`).join('')}</li>`;
+}
+// Eine Woche als Balken aus 14 halben Tagen: vormittags zählt, wo das Kind aufwacht, danach, wo es schläft
+function wochenreihe(mo, an) {
+  const l = dieWoche(mo), k = kind(), st = [], naechte = l.filter(x => x.schlaf).map(x => P.WT[P.dow(x.d.s)]).join(', '), s = std(l);
+  l.flatMap(x => ({ urlaub: ['Urlaub', 'Urlaub'], zusammen: ['zusammen', 'zusammen'], offen: ['offen', 'offen'] }[x.art] || [x.wach ? ich : '', x.schlaf ? ich : ''])).forEach((w, i) => { const v = st.at(-1); if (v && v.w === w) v.n++; else st.push({ w, i, n: 1 }); });
+  return `<button class="wr${l.some(x => x.d.ferien && x.d.art !== 'frei') ? ' fe' : ''}" data-act="mo" data-v="${mo}"${an ? ' aria-current="true"' : ''} aria-label="${esc(`Woche ab ${P.lang(mo)} ${mo.slice(0, 4)}: ${naechte ? `${k} schläft bei dir: ${naechte}` : `${k} schläft nicht bei dir`}. Büro ${s} Stunden`)}"><span>${P.vonBis(mo, mo, true)}</span><span class="halb">${st.filter(x => x.w).map(({ w, i, n }) => `<i class="${{ Urlaub: ich, zusammen: 'z' }[w] || w}" style="grid-column:${i + 1}/span ${n}">${w !== ich && n > 3 ? w : ''}</i>`).join('')}</span><span>${s === '0:00' ? '–' : s}</span></button>`;
+}
+function gerechnet() {
+  const z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, k = esc(kind()), { wege = {}, pause = 0 } = D.arbeit, min = n => zahl(n, 'Minute', 'Minuten'), orte = [...(cfg.kitaBis >= P.today() ? ['kita'] : []), ...(cfg.schuleAb ? ['schule'] : [])], w = P.wochenstunden(zweiWochen(meiner), ich, D.arbeit, cfg), zwei = w[0] + w[1];
+  const ort = o => { const [auf, zu] = cfg.oeffnung[o], { bringt, holt } = P.dienst({ s: '2027-02-03', m: ich, n: ich, art: 'normal', c: '', ort: o }, ich, D.arbeit, cfg); return z(o === 'kita' ? 'Kita' : 'Schule', `${zu ? `Dort ist von ${esc(auf)} bis ${esc(zu)} Uhr jemand für ${k} da. ` : ''}Du bringst ${k} um ${bringt.da} Uhr und bist um ${holt.da} Uhr wieder dort.${zu ? ` Das sind ${min(holt.puffer)} Puffer. Losfahren musst du spätestens um ${holt.spaet} Uhr.` : ''}`); };
+  const wegeSatz = (i, woher) => `${woher} ${orte.filter(o => wege[o]).map(o => `${o === 'kita' ? 'zur Kita' : 'zur Schule'} ${min(wege[o][i])}`).join(', ')}.`;
+  return `<details id="gerechnet"><summary>So ist gerechnet</summary><ul class="fakten">${orte.map(ort).join('')}${orte.some(o => wege[o]) ? z('Wege', `${wegeSatz(0, 'Von zu Hause')}<br>${wegeSatz(1, 'Vom Büro')}`) : ''}${z('Büro', `${pause ? `Jeden Tag sind ${min(pause)} Pause abgezogen. ` : ''}Zwei normale Wochen ergeben zusammen ${P.stunden(zwei)} Stunden, im Schnitt ${P.stunden(Math.round(zwei / 2))} in der Woche.`)}${z('Plan', anzahl() || meine().length ? 'Deine Wünsche sind schon mit drin, auch wenn sie noch nicht abgemacht sind.' : einig() ? 'So wie ihr ihn abgemacht habt.' : 'So wie er im Entwurf steht.')}${z('Ändern', 'Andere Zeiten trägt Claude für dich ein. Diesen Bereich siehst nur du.')}</ul></details>`;
+}
+
 /* ---------- Ferienplaner ---------- */
 const ausFerien = (von, f = ferien.find(f => P.abschnitte(f).some(a => a.von === von))) => f && { f, a: P.abschnitte(f).find(a => a.von === von) };
 function vFerien() {
@@ -298,7 +362,7 @@ const sprechblase = x => `<div class="komm"><small><b style="color:var(--ink)">$
 
 /* ---------- Hilfe ---------- */
 function vHilfe() {
-  const k = esc(kind()), an = esc(du()), z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, uhr = o => `Bringen um ${esc(cfg.zeiten[o][0])} Uhr, Abholen um ${esc(cfg.zeiten[o][1])} Uhr.`;
+  const k = esc(kind()), an = esc(du()), z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, uhr = o => `${cfg.oeffnung[o][1] ? `Betreuung von ${esc(cfg.oeffnung[o][0])} bis ${esc(cfg.oeffnung[o][1])} Uhr. ` : ''}Bringen um ${esc(cfg.zeiten[o][0])} Uhr, Abholen um ${esc(cfg.zeiten[o][1])} Uhr.`;
   const werktage = l => l.length > 2 && l.every((x, i) => !i || x === l[i - 1] + 1) ? `${P.WT[l[0]]} bis ${P.WT[l[l.length - 1]]}` : l.map(i => P.WT[i]).join(', '), st = gilt.start(), rh = st ? zweiWochen(gilt, st) : '';
   const alles = Object.assign({}, ...ja.map(p => p.d || {})), gr = st ? P.gruppen(alles, mach(ja.filter(p => p.r).map(({ r }) => ({ r }))), gilt) : [];
   return `<div class="inh schmal"><section><h2>So geht es</h2><ol class="schritte">
@@ -454,6 +518,7 @@ const AKT = {
     const t = U.tage; if (t && t.mehr) { const [von, bis] = [t.von, v].sort(); U.tage = { von, bis }; } else U.tage = t && t.von === v && t.bis === v ? null : { von: v, bis: v };
     zeichne();
   }),
+  mo: (v, el) => { U.mo = v === '1' || v === '-1' ? P.add(dichAb(), 7 * v) : v || ''; zeichne(); if (el.closest('.wr') || !v) $('#main').scrollTop = 0; },
   mehrere: () => fest(stelle(), () => { U.tage.mehr = true; zeichne(); }),
   zuklappen: () => fest(stelle(), () => { if (U.tab === 'ferien') U.woche = ''; else U.tage = null; zeichne(); }),
   gib: (p, el) => halte(el, () => { const [von, bis] = zeitraum(), d = {}; for (const s of P.range(von, bis)) { const x = meiner.day(s); d[s] = { n: p, ...(P.person(x.c) && x.c === x.n || x.n === 'offen' ? { c: p } : {}) }; } setze(w => rein(w, d)); }), // Im Urlaub und an offenen Tagen ist auch am Tag da, wer die Nacht übernimmt
@@ -583,7 +648,7 @@ async function start(alt) {
   const fertig = k => snap => {
     const echt = !snap.metadata.fromCache;
     if (echt) { da.add(k); if (soll.every(x => da.has(x))) { clearTimeout(uhr); stand = ''; } }
-    if (k === 'cfg' || k === 'wunsch' || k === 'ferien') D[k] = snap.exists ? snap.data() : null;
+    if (k === 'cfg' || k === 'wunsch' || k === 'ferien' || k === 'arbeit') D[k] = snap.exists ? snap.data() : null;
     else if (k === 'gesehen') D.gesehen = snap.exists ? snap.data().gesehen || 0 : 0;
     else D[k] = snap.docs.map(x => ({ ...x.data(), id: x.id }));
     if (!bereit && (soll.every(x => da.has(x)) || (!echt && D.cfg && D.basis.length))) bereit = true;
@@ -592,9 +657,9 @@ async function start(alt) {
   const weg = e => { clearTimeout(uhr); console.error(e); stand = 'Die Verbindung ist unterbrochen. Bitte lade die Seite neu.'; zeichne(); };
   db.doc('config/plan').onSnapshot(fertig('cfg'), weg); db.doc('ferien/nrw').onSnapshot(fertig('ferien'), weg);
   for (const [k, c] of [['basis', 'grundplan'], ['vor', 'vorschlaege'], ['kom', 'kommentare'], ['not', 'notizen'], ['zu', 'schliesstage']]) db.collection(c).onSnapshot(fertig(k), weg);
-  if (uid) { db.doc(`data/users/${uid}/wunsch`).onSnapshot(fertig('wunsch'), weg); db.doc(`data/users/${uid}/stand`).onSnapshot(fertig('gesehen'), weg); }
+  if (uid) { db.doc(`data/users/${uid}/wunsch`).onSnapshot(fertig('wunsch'), weg); db.doc(`data/users/${uid}/stand`).onSnapshot(fertig('gesehen'), weg); db.doc(`data/users/${uid}/arbeit`).onSnapshot(fertig('arbeit'), weg); }
 }
 if (heim) { heim.beiNeuem = () => { if (bereit) neueDaten(); }; heim.beiZiel = t => { if (U.sheet && !tippt()) schliesse(); AKT.tab(t); }; } // beiZiel: Jemand hat auf eine Mitteilung getippt
 const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
 }
-/* Fassung 1147054ac5df */
+/* Fassung da36392cbc41 */
