@@ -417,7 +417,7 @@
     return n === 1 ? mitJahr(gr[0].von, gr[0].bis) : wie(n);
   }
 
-  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, fuer, schultag, wer, abschnitte, lies, stelle, belege, abends, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, dienst, wochendienst, zeitfenster, arbeitstermine, weltzeit, kalenderdatei, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
+  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, fuer, schultag, wer, abschnitte, lies, stelle, belege, abends, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, ruhe, dienst, wochendienst, zeitfenster, arbeitstermine, weltzeit, kalenderdatei, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung a785797fe36c */
+/* Fassung 662ed7ebb093 */

@@ -9,12 +9,12 @@
      kommentare/<id>           Antworten zu einem Vorschlag
      notizen/<id>              Notizen zu einem Tag
      data/users/<ich>/wunsch   mein Wunschplan, nur für mich sichtbar
-     data/users/<ich>/stand    bis wann ich Antworten gelesen habe
-     data/users/<ich>/arbeit   meine Bürozeiten und Wege, nur für mich sichtbar. Claude trägt sie ein, die App liest sie nur. Ohne sie fehlt der Bereich „Für dich“ */
+     data/users/<ich>/stand    bis wann ich Antworten gelesen habe (gesehen) und welche Datei mit Arbeitszeiten ich zuletzt gespeichert habe (datei)
+     data/users/<ich>/arbeit   meine Arbeitszeiten und Wege, nur für mich sichtbar. selbst = ich habe sie hier eingetragen, sonst war es Claude */
 {
 const P = Plan, heim = window.heim, $ = s => document.querySelector(s), PERS = ['a', 'b'], DREI = ['a', 'b', 'z'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = { cfg: null, basis: [], vor: [], kom: [], not: [], zu: [], wunsch: null, ferien: null, arbeit: null, gesehen: 0 };
+const D = { cfg: null, basis: [], vor: [], kom: [], not: [], zu: [], wunsch: null, ferien: null, arbeit: null, merker: {}, gesehen: 0 };
 let db = null, uid = null, ich = 'a', bereit = false, stand = '', cfg = P.config();
 /* Alles, was auf dem Bildschirm gerade eingestellt ist. Übersteht eine neue Version der Seite. v zählt hoch, wenn sich der Aufbau ändert, dann auch in web/heim.js.
    tage = aufgeklappte Tage im Kalender {von, bis, mehr}, wahl = angetippte Tage unter „Ferien“, w = Wunschplan, solange er noch gespeichert wird, zurueck = frühere Stände davon für „Rückgängig“,
@@ -138,9 +138,9 @@ function halteStelle(f) {
 }
 const zeichne = () => halteStelle(zeichneAlles);
 function zeichneAlles() {
-  const z = antwort().length + D.vor.filter(p => kommNeu(p.id)).length, hier = U.tab === 'dich' && !D.arbeit ? 'kalender' : U.tab;
-  male($('#tabs'), TABS.filter(([k]) => k !== 'dich' || D.arbeit).map(([k, t, b]) => `<button data-act="tab" data-v="${k}"${hier === k ? ' aria-current="page"' : ''}>${ic(b)}${t}${k === 'vorschlaege' && z ? `<span class="zahl" aria-label="${z} neu">${z}</span>` : ''}</button>`).join(''));
-  male($('#main'), !bereit ? `<p class="leer">${esc(stand || 'Der Kalender wird geladen …')}</p>` : (stand ? `<p class="leer">${esc(stand)}</p>` : '') + { kalender: vKalender, dich: vDich, ferien: vFerien, vorschlaege: vVorschlaege, hilfe: vHilfe }[hier]());
+  const z = antwort().length + D.vor.filter(p => kommNeu(p.id)).length;
+  male($('#tabs'), TABS.map(([k, t, b]) => `<button data-act="tab" data-v="${k}"${U.tab === k ? ' aria-current="page"' : ''}>${ic(b)}${t}${k === 'vorschlaege' && z ? `<span class="zahl" aria-label="${z} neu">${z}</span>` : ''}</button>`).join(''));
+  male($('#main'), !bereit ? `<p class="leer">${esc(stand || 'Der Kalender wird geladen …')}</p>` : (stand ? `<p class="leer">${esc(stand)}</p>` : '') + { kalender: vKalender, dich: vDich, ferien: vFerien, vorschlaege: vVorschlaege, hilfe: vHilfe }[U.tab]());
   leiste(); zeigeFrage();
 }
 let hakt = false;
@@ -258,27 +258,36 @@ function sModelle() {
     '<button class="btn" data-act="rhythmus">Selbst zusammenstellen</button>'];
 }
 
-/* ---------- Für dich: Kind und Büro ----------
-   Diesen Bereich gibt es nur für jemanden mit eingetragenen Arbeitszeiten. Die andere Person sieht davon nichts.
-   Er rechnet mit demselben Plan wie der Kalender: Ändert sich der, ändert sich hier alles mit. */
+/* ---------- Für dich: Kind und Arbeit ----------
+   Jede Person sieht hier nur ihren eigenen Alltag. Er rechnet mit demselben Plan wie der Kalender: Ändert sich der, ändert sich hier alles mit.
+   Ohne Arbeitszeiten steht hier, wann sie bringt und abholt. Wer mag, trägt seine Zeiten ein. Bei manchen hat Claude das getan, dann ändert sie auch nur Claude. */
+const WORTE = { 'Büro': { wort: 'Büro', zeiten: 'Bürozeiten', stunden: 'Bürostunden', da: 'Im Büro', weg: 'Nicht im Büro', von: 'Vom Büro' }, 'Arbeit': { wort: 'Arbeit', zeiten: 'Arbeitszeiten', stunden: 'Arbeitsstunden', da: 'Bei der Arbeit', weg: 'Nicht bei der Arbeit', von: 'Von der Arbeit' } };
+const begriffe = () => WORTE[D.arbeit?.wort] || WORTE.Arbeit, selbst = () => !D.arbeit || !!D.arbeit.selbst, meineOma = () => 'o' + ich;
 const planAb = () => [P.today(), meiner.start()].sort()[1], dichAb = () => U.mo || P.monday(planAb()), dienst = s => { const d = meiner.day(s); return { d, ...P.dienst(d, ich, D.arbeit, cfg) }; };
-const dieWoche = mo => P.range(mo, P.add(mo, 6)).map(dienst), std = l => P.stunden(l.reduce((n, x) => n + x.minuten, 0)), hausName = o => o === 'kita' ? 'die Kita' : 'die Schule', fremdeHand = o => o !== 'kita' && o !== 'schule';
+const dieWoche = mo => P.range(mo, P.add(mo, 6)).map(dienst), std = l => P.stunden(l.reduce((n, x) => n + x.minuten, 0)), glatt = t => t.replace(/:00$/, ''), hausName = o => o === 'kita' ? 'die Kita' : 'die Schule', fremdeHand = o => o !== 'kita' && o !== 'schule';
 // Wofür ist dieser Urlaubstag? Ferien, Schließtag, sonst die Überschrift aus dem Grundplan
 const wofuer = s => { const d = meiner.day(s), t = anlass(s)[0]?.name || (d.ferien ? d.ferien.name.replace(/ \d{4}.*/, '') : d.grund || nachNr(D.basis).filter(x => x.d && x.d[s]).at(-1)?.title); return t ? ', ' + t : ''; };
 function vDich() {
   if (!meiner.start()) return '<p class="leer">Noch kein Plan. Der Grundplan fehlt noch.</p>';
-  const mo = dichAb(), so = P.add(mo, 6), l = dieWoche(mo), erste = P.monday(planAb()), wochen = Array.from({ length: 53 }, (_, i) => P.add(erste, 7 * i)), h = P.today(), zus = [...new Set(l.filter(x => x.d.ferien && x.d.art !== 'frei').map(x => x.d.ferien.name))].join(', ');
+  const mo = dichAb(), so = P.add(mo, 6), l = dieWoche(mo), h = P.today(), w = begriffe(), hat = !!D.arbeit, zus = [...new Set(l.filter(x => x.d.ferien && x.d.art !== 'frei').map(x => x.d.ferien.name))].join(', '), kn = (akt, t, art = '') => `<button class="btn ${art}" data-act="${akt}">${t}</button>`;
   const zu = [...new Set(l.filter(x => x.holt?.zu).map(x => `${esc(x.holt.zu)} Uhr macht ${hausName(x.ort)} zu`))], jahre = [0, 1, 2, 3].map(i => +planAb().slice(0, 4) + i).map(y => [y, P.urlaube(meiner, ich, cfg, `${y}-01-01`, `${y}-12-31`)]).filter(([, u]) => u.length);
-  return `<div class="inh dich"><div>${naechstes()}
+  return `${veraltet()}<div class="inh dich"><div>${naechstes()}
   <div class="kopf"><button class="btn rund" data-act="mo" data-v="-1" aria-label="Vorige Woche">${ic('zurueck')}</button><h2>${P.vonBis(mo, so, mo.slice(0, 7) !== so.slice(0, 7))} ${so.slice(0, 4)}</h2><button class="btn rund" data-act="mo" data-v="1" aria-label="Nächste Woche">${ic('vor')}</button></div>${zus ? `<p class="mut mitte">${esc(zus)}</p>` : ''}
   <div class="uhren" aria-hidden="true">${[8, 10, 12, 14, 16, 18].map(u => `<span style="left:${aufBahn(u * 60)}%">${u}</span>`).join('')}</div>
   <ol class="bahnen">${l.map(bahn).join('')}</ol>
-  ${zu.length ? `<p class="legende"><i class="zu"></i>Um ${zu.join(', um ')}</p>` : ''}<p class="summe">Büro in dieser Woche: <b>${std(l)} Stunden</b></p>${U.mo && U.mo !== P.monday(planAb()) ? `<div class="mitte"><button class="btn" data-act="mo">${meiner.start() <= h ? 'Zurück zu heute' : 'Zurück zum Anfang'}</button></div>` : ''}</div>
-  <section id="jahr"><h2>Das ganze Jahr</h2><p class="mut">Der Balken reicht vom Abholen bis zum Bringen: So lange ist ${esc(kind())} bei dir. Rechts stehen deine Bürostunden. Gelb sind Ferien, U ist ein einzelner Urlaubstag. Tippe auf eine Woche, um sie genauer zu sehen.</p>
-  <div class="wkopf" aria-hidden="true"><span>Woche ab</span><span class="tage7">${P.WT.map(w => `<span>${w}</span>`).join('')}</span><span>Büro</span></div>
-  ${wochen.map((w, i) => `${!i || w.slice(0, 4) !== wochen[i - 1].slice(0, 4) ? `<h3>${w.slice(0, 4)}</h3>` : ''}${wochenreihe(w, w === mo)}`).join('')}</section>
+  ${zu.length ? `<p class="legende"><i class="zu"></i>Um ${zu.join(', um ')}</p>` : ''}${hat ? `<p class="summe">${w.wort} in dieser Woche: <b>${glatt(std(l))} Stunden</b></p>` : ''}${U.mo && U.mo !== P.monday(planAb()) ? `<div class="mitte"><button class="btn" data-act="mo">${meiner.start() <= h ? 'Zurück zu heute' : 'Zurück zum Anfang'}</button></div>` : ''}
+  ${hat ? `<div class="knoepfe">${selbst() ? kn('arbeit', 'Arbeitszeiten ändern') : ''}${kn('datei', `${w.zeiten} für Outlook`)}</div>` : `<div class="tipp"><p>Wann arbeitest du? Trag es ein, dann siehst du hier gleich, ob Bringen und Abholen dazu passen.</p>${kn('arbeit', 'Arbeitszeiten eintragen', 'voll')}</div>`}</div>
+  ${selbst() ? `<details id="jahr"><summary><h2>Das ganze Jahr</h2></summary>${dasJahr(mo)}</details>` : `<section id="jahr"><h2>Das ganze Jahr</h2>${dasJahr(mo)}</section>`}
   <div class="rest">${jahre.length ? `<section id="urlaub"><h2>Dein Urlaub für ${esc(kind())}</h2><ul class="fakten">${jahre.map(([y, u]) => `<li><b>${y}</b><span>${u.map(x => `${P.vonBis(x.von, x.bis)}: ${zahl(x.tage, 'Tag', 'Tage')}${esc(wofuer(x.von))}`).join('<br>')}<br><span class="mut">Zusammen ${u.reduce((n, x) => n + x.tage, 0)} von ${cfg.urlaub[ich]} Tagen</span></span></li>`).join('')}</ul>${cfg.schuleAb ? '<p class="mut">Einzelne freie Tage der Schule kommen dazu, sobald sie feststehen.</p>' : ''}</section>` : ''}
-  ${gerechnet()}</div></div>`;
+  ${hat ? gerechnet() : ''}</div></div>`;
+}
+// Jede Woche ein Balken. Tage bei der eigenen Oma zählen mit und sind heller. Verglichen wird hier nichts.
+function dasJahr(mo) {
+  const erste = P.monday(planAb()), wochen = Array.from({ length: 53 }, (_, i) => P.add(erste, 7 * i)), k = esc(kind()), oma = meineOma(), von = planAb(), bis = P.add(von, 363), beiOma = P.range(von, bis).filter(s => { const d = meiner.day(s); return (P.bei(d.c) ? d.c : d.n) === oma; }).length;
+  return `<p class="mut">Der Balken reicht vom Abholen bis zum Bringen: So lange ist ${k} bei dir.${beiOma ? ` Hell sind Tage bei ${esc(wer(oma))}.` : ''}${D.arbeit ? ` Rechts stehen deine ${begriffe().stunden}.` : ''} Gelb sind Ferien, U ist ein einzelner Urlaubstag. Tippe auf eine Woche, um sie genauer zu sehen.</p>
+  <div class="wkopf" aria-hidden="true"><span>Woche ab</span><span class="tage7">${P.WT.map(w => `<span>${w}</span>`).join('')}</span><span>${D.arbeit ? begriffe().wort : ''}</span></div>
+  ${wochen.map((w, i) => `${!i || w.slice(0, 4) !== wochen[i - 1].slice(0, 4) ? `<h3>${w.slice(0, 4)}</h3>` : ''}${wochenreihe(w, w === mo)}`).join('')}
+  <p class="summe">Tage mit ${k} in diesen 12 Monaten: <b>${meiner.tage(von, bis)[ich]}</b>${beiOma ? `, davon ${beiOma} bei ${esc(wer(oma))}` : ''}</p>`;
 }
 // Was kommt als Nächstes auf mich zu? Ein, zwei Sätze.
 function naechstes() {
@@ -290,6 +299,7 @@ function naechstes() {
   const [eins, zwei = ''] = satz.filter(Boolean); return `<p class="naechst ${ich}"><b>${eins}</b> ${zwei}</p>`.replace(/(\d\.) /g, '$1\u00a0'); // Tag und Monat bleiben in einer Zeile
 }
 // Ein Tag als Bahn von 7 bis 19 Uhr: Kind, Fahrt, Büro, Fahrt, Puffer, Kind
+const weg = o => D.arbeit?.wege?.[o === 'schule' ? 'schule' : 'kita'] || [10, 25]; // Minuten von zu Hause und von der Arbeit
 const BAHN = [7 * 60, 19 * 60], aufBahn = m => (m - BAHN[0]) / (BAHN[1] - BAHN[0]) * 100;
 function bahn(x) {
   const { d, art, ort, wach, schlaf, bringt, holt, buero } = x, k = esc(kind()), an = esc(du()), [von, bis] = BAHN, mitte = (von + bis) / 2, m = P.min, teile = [], worte = [], sagt = (t, seite = '') => worte.push(`<span class="${seite}">${t}</span>`);
@@ -298,30 +308,99 @@ function bahn(x) {
   if (art !== 'buero' && P.schultag(d)) { if (bringt) sagt(`<b>${bringt.da}</b> bringen`); sagt('Vormittags Schule', 'rechts'); }
   if (art === 'buero') {
     if (bringt) { teil(ich, von, m(bringt.los)); teil('fahrt', m(bringt.los), m(buero ? buero[0] : bringt.da)); sagt(`<b>${bringt.da}</b> ${fremdeHand(ort) ? `zu ${esc(wer(ort))} ` : ''}bringen`); }
-    if (buero) teil('buero', m(buero[0]), m(buero[1]), `<span>Büro </span>${esc(buero.join('–'))}`); else if (!bringt && !holt) teil('ruhig', von, bis, 'Frei');
+    const haus = { kita: 'Kita', schule: d.c === 'g' ? 'Ganztag' : 'Schule' }[ort] || esc(wer(ort)), zeiten = cfg.zeiten[ort === 'schule' ? 'schule' : 'kita'];
+    if (buero) teil('buero', m(buero[0]), m(buero[1]), `<span>${begriffe().wort} </span>${esc(buero.join('–'))}`); else if (bringt || holt) teil('ruhig', m(zeiten[0]), holt ? m(holt.los) : m(zeiten[1]), haus); else teil('ruhig', von, bis, D.arbeit ? 'Frei' : `${k} ist bei ${esc(wer(d.n))}`);
+    if (bringt && buero) { const dort = m(bringt.da) + weg(ort)[1]; if (m(buero[0]) < dort) sagt(`Zu früh: Erst um ${P.stunden(dort)} Uhr da`, 'rot'); }
     if (holt) {
       const { da, zu } = holt; teil('fahrt', m(buero ? buero[1] : holt.los), m(da)); if (zu) teil(ich + ' puffer', m(da), m(zu)); klotz(ich, k, m(zu || da)); if (zu) teile.push(`<i class="zu" style="left:${aufBahn(m(zu))}%"></i>`);
-      sagt(`<b>${da}</b> ${fremdeHand(ort) ? `bei ${esc(wer(ort))} ` : ''}abholen${zu ? `, ${holt.puffer} Min. Puffer` : ''}`, 'rechts');
+      if (zu && holt.puffer < 0) sagt(`Zu spät: Um ${esc(zu)} Uhr macht ${hausName(ort)} zu`, 'rot rechts'); else sagt(`<b>${da}</b> ${fremdeHand(ort) ? `bei ${esc(wer(ort))} ` : ''}abholen${zu ? `, ${holt.puffer} Min. Puffer` : ''}`, 'rechts');
     }
   } else if (art === 'zusammen') klotz('z', `Mit ${an} zusammen`);
   else if (art === 'offen') klotz('offen', d.n === 'offen' ? 'Noch offen' : 'Betreuung noch offen');
   else if (art === 'urlaub') { klotz(ich, `Urlaub mit ${k}`); if (!wach) sagt(`${k} kommt morgens zu dir`); if (!schlaf) sagt(`Abends zu ${esc(wer(d.n))}`, 'rechts'); }
   else if (wach && schlaf) klotz(ich, `${k} ist bei dir`);
   else if (wach) { klotz(ich, k, von, mitte); sagt(`Übergabe an ${esc(wer(d.n))}`, 'rechts'); } else if (schlaf) { klotz(ich, k, mitte, bis); sagt(`${k} kommt zu dir`, 'rechts'); } else teil('ruhig', von, bis, 'Frei');
-  if (P.oma(d.n) && !wach) sagt(`${k} ist bei ${esc(wer(d.n))}`, worte.length ? 'rechts' : '');
+  if (P.oma(d.n) && !wach && (D.arbeit || bringt || art !== 'buero')) sagt(`${k} ist bei ${esc(wer(d.n))}`, worte.length ? 'rechts' : '');
   return `<li data-s="${d.s}"${d.s === P.today() ? ' class="jetzt"' : ''}><span class="wtag${d.ft || P.dow(d.s) === 6 ? ' rot' : ''}">${P.WT[P.dow(d.s)]} <span>${+d.s.slice(8)}.</span></span><div class="bahn">${teile.join('')}</div>${worte.length ? `<p>${worte.join('')}</p>` : ''}${notizen(d.s).map(n => `<p class="mut nz">${ic('notiz')}<span>${esc(n.text)}</span></p>`).join('')}</li>`;
 }
 // Eine Woche als Balken aus 14 halben Tagen: vormittags zählt, wo das Kind aufwacht, danach, wo es schläft
 function wochenreihe(mo, an) {
   const l = dieWoche(mo), k = kind(), st = [], tage = f => l.filter(f).map(x => P.WT[P.dow(x.d.s)]).join(', '), naechte = tage(x => x.schlaf), urlaub = tage(x => x.d.art === 'betreuung' && [ich, 'z'].includes(x.d.c)), s = std(l);
-  l.flatMap(x => ({ urlaub: ['Urlaub', 'Urlaub'], zusammen: ['zusammen', 'zusammen'], offen: ['offen', 'offen'] }[x.art] || [x.wach ? ich : '', x.schlaf ? ich : ''])).forEach((w, i) => { const v = st.at(-1); if (v && v.w === w) v.n++; else st.push({ w, i, n: 1 }); });
-  return `<button class="wr${l.some(x => x.d.ferien && x.d.art !== 'frei') ? ' fe' : ''}" data-act="mo" data-v="${mo}"${an ? ' aria-current="true"' : ''} aria-label="${esc(`Woche ab ${P.lang(mo)} ${mo.slice(0, 4)}: ${naechte ? `${k} schläft bei dir: ${naechte}` : `${k} schläft nicht bei dir`}.${urlaub ? ` Urlaub: ${urlaub}.` : ''} Büro ${s} Stunden`)}"><span>${P.vonBis(mo, mo, true)}</span><span class="halb">${st.filter(x => x.w).map(({ w, i, n }) => `<i class="${{ Urlaub: ich, zusammen: 'z' }[w] || w}" style="grid-column:${i + 1}/span ${n}">${w === 'Urlaub' && n < 4 ? 'U' : w !== ich && n > 3 ? w : ''}</i>`).join('')}</span><span>${s === '0:00' ? '–' : s}</span></button>`;
+  const oma = meineOma(), wo = w => w === ich || w === oma ? w : '';
+  l.flatMap(x => ({ urlaub: ['Urlaub', 'Urlaub'], zusammen: ['zusammen', 'zusammen'], offen: ['offen', 'offen'] }[x.art] || [x.d.c === oma ? oma : wo(x.d.m), wo(x.d.n)])).forEach((w, i) => { const v = st.at(-1); if (v && v.w === w) v.n++; else st.push({ w, i, n: 1 }); });
+  return `<button class="wr${l.some(x => x.d.ferien && x.d.art !== 'frei') ? ' fe' : ''}" data-act="mo" data-v="${mo}"${an ? ' aria-current="true"' : ''} aria-label="${esc(`Woche ab ${P.lang(mo)} ${mo.slice(0, 4)}: ${naechte ? `${k} schläft bei dir: ${naechte}` : `${k} schläft nicht bei dir`}.${tage(x => (P.bei(x.d.c) ? x.d.c : x.d.n) === oma) ? ` Bei ${wer(oma)}: ${tage(x => (P.bei(x.d.c) ? x.d.c : x.d.n) === oma)}.` : ''}${urlaub ? ` Urlaub: ${urlaub}.` : ''}${D.arbeit ? ` ${begriffe().wort} ${s} Stunden` : ''}`)}"><span>${P.vonBis(mo, mo, true)}</span><span class="halb">${st.filter(x => x.w).map(({ w, i, n }) => `<i class="${{ Urlaub: ich, zusammen: 'z' }[w] || w}" style="grid-column:${i + 1}/span ${n}">${w === 'Urlaub' && n < 4 ? 'U' : w === oma ? n > 3 ? esc(kurzname(w)) : '' : w !== ich && n > 3 ? w : ''}</i>`).join('')}</span><span>${!D.arbeit ? '' : s === '0:00' ? '–' : s}</span></button>`;
 }
+const orte = () => { const l = [...(cfg.kitaBis >= P.today() ? ['kita'] : []), ...(cfg.schuleAb ? ['schule'] : [])]; return l.length ? l : ['kita']; }; // wohin das Kind ab jetzt geht
 function gerechnet() {
-  const z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, k = esc(kind()), { wege = {}, pause = 0 } = D.arbeit, min = n => zahl(n, 'Minute', 'Minuten'), orte = [...(cfg.kitaBis >= P.today() ? ['kita'] : []), ...(cfg.schuleAb ? ['schule'] : [])], w = P.wochenstunden(zweiWochen(meiner), ich, D.arbeit, cfg), zwei = w[0] + w[1];
-  const ort = o => { const [auf, zu] = cfg.oeffnung[o], { bringt, holt } = P.dienst({ s: '2027-02-03', m: ich, n: ich, art: 'normal', c: '', ort: o }, ich, D.arbeit, cfg); return z(o === 'kita' ? 'Kita' : 'Schule', `${zu ? `Dort ist von ${esc(auf)} bis ${esc(zu)} Uhr jemand für ${k} da. ` : ''}Du bringst ${k} um ${bringt.da} Uhr und bist um ${holt.da} Uhr wieder dort.${zu ? ` Das sind ${min(holt.puffer)} Puffer. Losfahren musst du spätestens um ${holt.spaet} Uhr.` : ''}`); };
-  const wegeSatz = (i, woher) => `${woher} ${orte.filter(o => wege[o]).map(o => `${o === 'kita' ? 'zur Kita' : 'zur Schule'} ${min(wege[o][i])}`).join(', ')}.`;
-  return `<details id="gerechnet"><summary>So ist gerechnet</summary><ul class="fakten">${orte.map(ort).join('')}${orte.some(o => wege[o]) ? z('Wege', `${wegeSatz(0, 'Von zu Hause')}<br>${wegeSatz(1, 'Vom Büro')}`) : ''}${z('Büro', `${pause ? `Jeden Tag sind ${min(pause)} Pause abgezogen. ` : ''}Zwei normale Wochen ergeben zusammen ${P.stunden(zwei)} Stunden, im Schnitt ${P.stunden(Math.round(zwei / 2))} in der Woche.`)}${z('Plan', anzahl() || meine().length ? 'Deine Wünsche sind schon mit drin, auch wenn sie noch nicht abgemacht sind.' : einig() ? 'So wie ihr ihn abgemacht habt.' : 'So wie er im Entwurf steht.')}${D.arbeit.klaeren ? z('Zu klären', esc(D.arbeit.klaeren)) : ''}${z('Ändern', 'Andere Zeiten trägt Claude für dich ein. Diesen Bereich siehst nur du.')}</ul></details>`;
+  const z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, k = esc(kind()), { wege = {}, pause } = D.arbeit, min = n => zahl(n, 'Minute', 'Minuten'), l = orte(), w = begriffe(), zwei = P.wochenstunden(zweiWochen(meiner), ich, D.arbeit, cfg).reduce((x, y) => x + y);
+  const ort = o => { const [auf, zu] = cfg.oeffnung[o], { bringt, holt } = P.dienst({ s: '2027-02-03', m: ich, n: ich, art: 'normal', c: '', ort: o }, ich, D.arbeit, cfg); return z(o === 'kita' ? 'Kita' : 'Schule', `${zu ? `Dort ist von ${esc(auf)} bis ${esc(zu)} Uhr jemand für ${k} da. ` : ''}Du bringst ${k} um ${bringt.da} Uhr und bist um ${holt.da} Uhr wieder dort.${zu && holt.puffer >= 0 ? ` Das sind ${min(holt.puffer)} Puffer. Losfahren musst du spätestens um ${holt.spaet} Uhr.` : ''}`); };
+  const wegeSatz = (i, woher) => `${woher} ${l.filter(o => wege[o]).map(o => `${o === 'kita' ? 'zur Kita' : 'zur Schule'} ${min(wege[o][i])}`).join(', ')}.`;
+  return `<details id="gerechnet"><summary>So ist gerechnet</summary><ul class="fakten">${l.map(ort).join('')}${l.some(o => wege[o]) ? z('Wege', `${wegeSatz(0, 'Von zu Hause')}<br>${wegeSatz(1, w.von)}`) : ''}${z(w.wort, `${pause == null ? 'Dauert ein Tag länger als sechs Stunden, sind 30 Minuten Pause abgezogen, bei mehr als neun Stunden 45. ' : pause ? `Jeden Tag sind ${min(pause)} Pause abgezogen. ` : ''}Zwei normale Wochen ergeben zusammen ${glatt(P.stunden(zwei))} Stunden, im Schnitt ${glatt(P.stunden(Math.round(zwei / 2)))} in der Woche.`)}${z('Plan', anzahl() || meine().length ? 'Deine Wünsche sind schon mit drin, auch wenn sie noch nicht abgemacht sind.' : einig() ? 'So wie ihr ihn abgemacht habt.' : 'So wie er im Entwurf steht.')}${D.arbeit.klaeren ? z('Zu klären', esc(D.arbeit.klaeren)) : ''}${z('Ändern', `${selbst() ? 'Mit „Arbeitszeiten ändern“ weiter oben.' : 'Andere Zeiten trägt Claude für dich ein.'} Diesen Bereich siehst nur du.`)}</ul></details>`;
+}
+
+/* ---------- Arbeitszeiten selbst eintragen ----------
+   f.tage = an diesen Wochentagen arbeite ich (0 = Montag), f.b0 bis f.e4 = Beginn und Ende, f.fest = Tage, deren Zeiten ich selbst gewählt habe. Die anderen schlägt die App vor.
+   f.k0, f.k1 = Minuten von zu Hause und von der Arbeit zur Kita, f.s0, f.s1 = zur Schule. Leer heißt: So wie zur Kita. */
+const UEBLICH = ['8:30', '14:30'], zweistellig = t => t.padStart(5, '0'), wegeAus = f => ({ kita: [+f.k0, +f.k1], schule: [+(f.s0 || f.k0), +(f.s1 || f.k1)] });
+const passend = (f, i) => P.zeitfenster(P.wochendienst(zweiWochen(meiner), ich)[i], wegeAus(f), cfg, orte());
+// Vorschlag für einen Tag, auf Viertelstunden gerundet: So früh, wie es nach dem Bringen geht, und so lange, dass beim Abholen noch Luft ist
+function schlageVor(f) {
+  for (let i = 0; i < 5; i++) if (!f.fest[i]) {
+    const { ab, bis, schluss } = passend(f, i), viertel = (t, r) => P.stunden(Math[r](P.min(t) / 15) * 15), spaet = bis && viertel(bis, 'ceil');
+    f['b' + i] = zweistellig(ab ? viertel(ab, 'ceil') : UEBLICH[0]); f['e' + i] = zweistellig(!bis ? UEBLICH[1] : schluss && P.min(schluss) - P.min(spaet) < 15 ? viertel(bis, 'floor') : spaet);
+  }
+}
+function urteil(f, i) {
+  const b = f['b' + i], e = f['e' + i], { ab, schluss } = passend(f, i), l = []; if (!b || !e) return 'Bitte wähle Beginn und Ende.'; if (P.min(e) <= P.min(b)) return 'Das Ende liegt vor dem Beginn.';
+  if (ab && P.min(b) < P.min(ab)) l.push(`Zu früh: Wenn du ${kind()} bringst, bist du erst um ${ab} Uhr da.`);
+  if (schluss) {
+    const o = orte().find(o => cfg.oeffnung[o][1] && P.min(cfg.oeffnung[o][1]) - wegeAus(f)[o][1] === P.min(schluss)), rest = P.min(schluss) - P.min(e);
+    if (rest < 0) l.push(`Zu spät: Um ${cfg.oeffnung[o][1]} Uhr macht ${hausName(o)} zu. Geh spätestens um ${schluss} Uhr los.`); else if (rest < 15) l.push(`Etwas knapp: Dann ${rest ? `bleiben nur ${zahl(rest, 'Minute', 'Minuten')}` : 'bleibt keine Minute'}, bis ${hausName(o)} zumacht.`);
+  }
+  return l.join(' ') || 'Passt';
+}
+function dienstsatz({ bringt, holt }) { // bringt, holt = in wie vielen von zwei Wochen
+  const k = kind(), selten = 'jede zweite Woche', gross = 'Jede zweite Woche';
+  return !bringt && !holt ? `${k} ist bei ${du()}.` : bringt === 2 && holt === 2 ? `Du bringst ${k} vorher und holst ${k} danach ab.` : bringt === 2 ? `Du bringst ${k} vorher${holt ? `, ${selten} holst du ${k} auch danach ab` : ''}.`
+    : holt === 2 ? `Du holst ${k} danach ab${bringt ? `, ${selten} bringst du ${k} auch vorher` : ''}.` : bringt && holt ? `${gross} bringst du ${k} vorher, ${selten} holst du ${k} danach ab.` : bringt ? `${gross} bringst du ${k} vorher.` : `${gross} holst du ${k} danach ab.`;
+}
+function arbeitFelder() { // Was schon eingetragen ist, sonst ein Vorschlag
+  const a = D.arbeit, f = { tage: a ? [0, 1, 2, 3, 4].filter(i => a.buero[i]) : cfg.arbeitstage[ich].filter(i => i < 5), fest: {}, k0: String(weg('kita')[0]), k1: String(weg('kita')[1]) };
+  if (a?.wege?.schule && String(a.wege.schule) !== String(a.wege.kita)) [f.s0, f.s1] = a.wege.schule.map(String);
+  for (const i of a ? f.tage : []) { f.fest[i] = true; [f['b' + i], f['e' + i]] = a.buero[i].map(zweistellig); }
+  schlageVor(f); return f;
+}
+const arbeitsminuten = f => f.tage.reduce((n, i) => { const d = f['b' + i] && f['e' + i] ? P.min(f['e' + i]) - P.min(f['b' + i]) : 0; return n + (d > 0 ? d - P.ruhe(d) : 0); }, 0);
+function sArbeit({ f }) {
+  const wd = P.wochendienst(zweiWochen(meiner), ich), l = orte(), strecke = (feld, text, wert) => `<label class="strecke">${text}<select data-feld="${feld}">${Array.from({ length: 18 }, (_, i) => 5 * i + 5).map(n => `<option value="${n}"${n === +wert ? ' selected' : ''}>${n} Minuten</option>`).join('')}</select></label>`;
+  const wege = (o, x) => { const zur = o === 'kita' ? 'zur Kita' : 'zur Schule'; return strecke(x + 0, `Von zu Hause ${zur}`, f[x + 0] || f.k0) + strecke(x + 1, `Von der Arbeit ${zur}`, f[x + 1] || f.k1); };
+  const tage = f.tage.map(i => { const u = urteil(f, i); return `<div class="atag"><h4>${P.WTL[i]}</h4><p>${esc(dienstsatz(wd[i]))}</p><div class="zeiten"><input type="time" data-feld="b${i}" aria-label="${P.WTL[i]}, Beginn" value="${f['b' + i]}"><span>bis</span><input type="time" data-feld="e${i}" aria-label="${P.WTL[i]}, Ende" value="${f['e' + i]}"></div><p class="urteil${u === 'Passt' ? ' gut' : ''}" role="status">${u === 'Passt' ? ic('haken') : ''}${esc(u)}</p></div>`; }).join('');
+  return ['Deine Arbeitszeiten', `<p>Nur du siehst das. Die App rechnet damit aus, ob Bringen und Abholen dazu passen.</p>
+  <h3>An welchen Tagen arbeitest du?</h3><div class="atage">${[0, 1, 2, 3, 4].map(i => `<button class="kz" data-act="atag" data-v="${i}" aria-pressed="${f.tage.includes(i)}" aria-label="${P.WTL[i]}">${P.WT[i]}</button>`).join('')}</div>
+  <h3>Wie lange bist du unterwegs?</h3>${wege(l[0], l[0] === 'kita' ? 'k' : 's')}${l.length > 1 ? `<details id="wegschule"><summary>Zur Schule ist es anders weit</summary>${wege('schule', 's')}</details>` : ''}
+  ${tage ? `<h3>Von wann bis wann?</h3>${tage}<p class="summe">Zusammen <b>${glatt(P.stunden(arbeitsminuten(f)))} Stunden</b> in der Woche<br><span class="mut">Pausen sind schon abgezogen</span></p>` : ''}`,
+    `${D.arbeit ? '<button class="btn" data-act="arbeitweg">Arbeitszeiten löschen</button>' : ''}<button class="btn voll" data-act="arbeitja">Speichern</button>`];
+}
+
+/* ---------- Arbeitszeiten als Datei für den Kalender bei der Arbeit ----------
+   Sie entsteht auf dem Gerät und geht nirgendwohin. Darin steht nur, wann jemand da ist, nichts über das Kind. f.monate = wie weit, f.ohne = ohne Abwesenheiten.
+   Der Merker (D.merker.datei) hält eine Prüfsumme fest. Passt sie nicht mehr zum Plan, sagt die App Bescheid. */
+const meineTermine = ({ von, bis, weg }) => P.arbeitstermine(meiner, ich, D.arbeit, cfg, von, bis, weg);
+const pruefsumme = x => { let h = 5381; for (const c of JSON.stringify(x)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+const dateiWahl = f => { const von = planAb(), [y, m, d] = von.split('-').map(Number); return { von, bis: P.add(P.iso(Date.UTC(y, m - 1 + f.monate, d)), -1), weg: !f.ohne }; };
+function veraltet() {
+  const x = D.merker.datei; if (!x || !D.arbeit || x.bis < P.today() || pruefsumme(meineTermine(x)) === x.summe) return '';
+  return `<div class="hinweis datei"><div><p><b>Deine ${begriffe().zeiten} haben sich geändert.</b> Die Datei in deinem Kalender stimmt nicht mehr.</p><button class="btn voll" data-act="datei">Neue Datei</button></div></div>`;
+}
+function sDatei({ f }) {
+  const w = begriffe(), x = dateiWahl(f), l = meineTermine(x), schau = l.filter(t => t.art === 'da').slice(0, 5), danach = t => l.some(y => y.art === 'weg' && y.von === t.von && y.zeit?.[0] === t.zeit[1]);
+  return [`${w.zeiten} für Outlook`, `<p>Die App macht daraus eine Datei für deinen Kalender bei der Arbeit. Von ${esc(kind())} steht nichts darin. So sehen es deine Kollegen:</p>
+  <ul class="schau">${schau.map(t => `<li><b>${P.lang(t.von)}</b><span>${w.da} ${t.zeit.join(' bis ')} Uhr${danach(t) ? ', danach abwesend' : ''}</span></li>`).join('')}</ul>
+  <h3>Für welche Zeit?</h3><div class="wahl drei">${[3, 6, 12].map(n => klotz('monate', n, `${n} Monate`, f.monate === n, 'still')).join('')}</div><p class="mut" style="margin-top:8px">${P.mitJahr(x.von, x.bis)}</p>
+  <label class="haken"><input type="checkbox" data-act="ohneweg"${x.weg ? ' checked' : ''}><span>Auch eintragen, wann du nicht da bist</span></label>
+  <h3>So kommt sie in deinen Kalender</h3><ol class="folge">${D.merker.datei ? `<li>Lösche zuerst die alten Einträge: Suche in Outlook nach „${w.zeiten}“. Sonst steht alles doppelt da.</li>` : ''}<li>Speichere die Datei hier auf deinem Rechner.</li><li>Öffne Outlook und dort den Kalender. Klicke auf „Kalender hinzufügen“ und dann auf „Aus Datei hochladen“.</li><li>Wähle die Datei und deinen Kalender, dann „Importieren“. Teams zeigt danach dasselbe.</li></ol>
+  <p class="mut">Im klassischen Outlook: Datei, Öffnen und exportieren, Kalender öffnen, dann „Importieren“. Sehen Kollegen nur „Beschäftigt“, gib ihnen beim Freigeben das Recht „Kann Titel und Standorte sehen“.</p>`,
+    '<button class="btn voll" data-act="dateija">Datei speichern</button>'];
 }
 
 /* ---------- Ferienplaner ----------
@@ -437,10 +516,12 @@ function vGeraete() {
     gesperrt: ['Mitteilungen sind auf diesem Gerät gesperrt. In den Einstellungen des Geräts kannst du sie wieder erlauben.', ''], startbildschirm: ['Auf dem iPhone geht das, sobald der Kalender auf deinem Startbildschirm liegt.', kn('startbildschirm', 'So geht das')], nie: ['Dieser Browser kann keine Mitteilungen zeigen.', '']
   }[heim.push()];
   return `<section id="mitteilungen"><h2>Mitteilungen</h2><p style="margin:6px 0 12px">${satz}</p>${knopf}</section>
-  <section id="geraete"><h2>Geräte</h2><p style="margin-top:6px">Hier ist der Kalender angemeldet. Ist ein Handy weg, melde es ab. Dann ist dort nichts mehr zu sehen.</p>
-  <ul class="fakten geraete">${l.map(g => `<li><div><b>${esc(nm(g.person))}</b><span class="mut">${esc(g.name)}${g.dieses ? ', dieses Gerät' : g.zuletzt ? `, zuletzt am ${zeit(g.zuletzt)}` : ''}</span></div>${ich === 'a' || g.person === ich ? kn('geraetweg', 'Abmelden', g.id) : ''}</li>`).join('')}</ul>
+  <section id="geraete"><h2>Geräte</h2><p style="margin-top:6px">Hier ist der Kalender angemeldet. Ist ein Handy weg, melde es ab. Dann ist dort nichts mehr zu sehen. Steht überall dieselbe Version, seid ihr beide auf dem neuesten Stand.</p>
+  <ul class="fakten geraete">${l.map(g => `<li><div><b>${esc(nm(g.person))}</b><span class="mut">${esc(g.name)}${g.dieses ? ', dieses Gerät' : g.zuletzt ? `, zuletzt am ${zeit(g.zuletzt)}` : ''}${fassung(g)}</span></div>${ich === 'a' || g.person === ich ? kn('geraetweg', 'Abmelden', g.id) : ''}</li>`).join('')}</ul>
   <div class="reihe" style="margin-top:12px">${ich === 'a' ? kn('einladen', `${an} einladen`, 'b') : ''}${kn('einladen', 'Weiteres Gerät verbinden', ich)}</div></section>`;
 }
+// So lässt sich nachsehen, ob beide mit derselben Version arbeiten
+const fassung = g => { const n = g.dieses ? heim.version : g.version, neu = Math.max(heim.version, ...heim.geraete().map(x => x.version || 0)); return !n ? '' : `, Version ${n}${n < neu ? '. Die neue kommt beim nächsten Öffnen von selbst.' : ''}`; };
 const einladung = s => s.fuer === ich ? `Betreuungskalender: ${s.link}\nMein Code: ${heim.vier(s.code)}` : `Hallo ${nm(s.fuer)}, hier ist unser Betreuungskalender:\n${s.link}\n\nÖffne den Link auf deinem Handy. Dort steht, wie es weitergeht. Dein Code ist ${heim.vier(s.code)}. Er gilt sieben Tage und nur für ein Gerät.`;
 function sEinladen(s) {
   const eigen = s.fuer === ich, titel = eigen ? 'Weiteres Gerät verbinden' : `${nm(s.fuer)} einladen`;
@@ -453,11 +534,12 @@ function sEinladen(s) {
 function fenster(s) { U.sheet = s; zeichneSheet(true); merke(); }
 function schliesse() { U.sheet = null; if ($('#sheet').open) $('#sheet').close(); merke(); zeichne(); }
 const tippt = () => { const a = document.activeElement; return !!a && $('#sheet').contains(a) && /INPUT|TEXTAREA/.test(a.tagName); };
-function zeichneSheet(auf) {
-  const el = $('#sheet'), s = U.sheet; if (!s || (!auf && tippt())) return;
-  const alt = el.querySelector('.sb'), top = auf || !alt ? 0 : alt.scrollTop, [titel, koerper, fussleiste] = { notiz: sNotiz, modelle: sModelle, rhythmus: sRhythmus, schicken: sSchicken, komm: sKomm, nein: sNein, ferien: sFerien, einladen: sEinladen }[s.typ](s);
-  el.innerHTML = `<div class="st"><h2 id="sheet-titel">${esc(titel)}</h2><button class="btn" data-act="zu">Schließen</button></div><div class="sb">${koerper}</div><div class="sf">${fussleiste}</div>`;
-  el.querySelectorAll('[data-feld]').forEach(f => { const v = s.f && s.f[f.dataset.feld]; if (v != null) f.value = v; });
+function zeichneSheet(auf, sofort) { // sofort = auch, während jemand tippt
+  const el = $('#sheet'), s = U.sheet; if (!s || (!auf && !sofort && tippt())) return;
+  const alt = el.querySelector('.sb'), top = auf || !alt ? 0 : alt.scrollTop, [titel, koerper, fussleiste] = { notiz: sNotiz, modelle: sModelle, rhythmus: sRhythmus, schicken: sSchicken, komm: sKomm, nein: sNein, ferien: sFerien, einladen: sEinladen, arbeit: sArbeit, datei: sDatei }[s.typ](s);
+  const html = `<div class="st"><h2 id="sheet-titel">${esc(titel)}</h2><button class="btn" data-act="zu">Schließen</button></div><div class="sb">${koerper}</div><div class="sf">${fussleiste}</div>`;
+  if (auf) { el.innerHTML = html; gemalt.set(el, html); } else male(el, html); // Ein neues Fenster fängt leer an, sonst bleibt stehen, was gleich ist
+  el.querySelectorAll('[data-feld]').forEach(f => { const v = s.f && s.f[f.dataset.feld]; if (v != null && f.value !== v) f.value = v; });
   if (!el.open) el.showModal();
   el.querySelector('.sb').scrollTop = top; zeigeFrage();
 }
@@ -517,7 +599,7 @@ async function tu(f, ok) { // Immer nur ein Speichervorgang, Fehler werden sicht
   catch (e) { console.warn(e); sag(FEHLER[e?.code] || 'Nicht gespeichert. Bitte versuche es noch einmal.'); return false; }
   finally { laeuft = false; }
 }
-const vDoc = v => db.doc('vorschlaege/' + v), wDoc = () => db.doc(`data/users/${uid}/wunsch`);
+const vDoc = v => db.doc('vorschlaege/' + v), wDoc = () => db.doc(`data/users/${uid}/wunsch`), aDoc = () => db.doc(`data/users/${uid}/arbeit`), merkeDir = x => db.doc(`data/users/${uid}/stand`).set({ ...D.merker, ...x });
 
 // Der Wunschplan speichert sich nach jeder Änderung selbst. Kommt währenddessen die nächste, folgt sie gleich danach.
 function setze(f) { const w = klon(W), alt = klon(W); f(w); U.w = w; rechne(); U.w = klon(W); if (JSON.stringify(W) !== JSON.stringify(alt)) U.zurueck = [...U.zurueck.slice(-29), alt]; zeichne(); merke(); sichere(); }
@@ -615,6 +697,20 @@ const AKT = {
     if (gr.length) setze(w => rein(w, d));
     U.wahl = []; schliesse(); sag(gr.length ? 'Übernommen. Schau dir den Vorschlag in Ruhe an.' : 'Die Ferientermine sind aktuell.');
   },
+  arbeit: () => fenster({ typ: 'arbeit', f: arbeitFelder() }),
+  atag: v => { const f = U.sheet.f; f.tage = f.tage.includes(+v) ? f.tage.filter(i => i !== +v) : [...f.tage, +v].sort(); zeichneSheet(false, true); },
+  arbeitja: async () => {
+    const { f } = U.sheet, schlecht = f.tage.find(i => /^(Bitte|Das Ende)/.test(urteil(f, i))), kurz = t => P.stunden(P.min(t)); if (schlecht != null) return sag(`${P.WTL[schlecht]}: ${urteil(f, schlecht)}`);
+    const x = { selbst: true, wege: wegeAus(f), buero: Object.fromEntries(f.tage.map(i => [i, [kurz(f['b' + i]), kurz(f['e' + i])]])), at: Date.now() }; if (await tu(() => aDoc().set(x), 'Gespeichert. Nur du siehst das.')) schliesse();
+  },
+  arbeitweg: (v, el) => sicher(el, async () => { if (await tu(() => aDoc().delete(), 'Gelöscht.')) schliesse(); }),
+  datei: () => fenster({ typ: 'datei', f: { monate: 6, ohne: D.merker.datei?.weg === false } }), monate: v => { U.sheet.f.monate = +v; zeichneSheet(false, true); }, ohneweg: (v, el) => { U.sheet.f.ohne = !el.checked; zeichneSheet(false, true); },
+  dateija: async () => {
+    const w = begriffe(), x = dateiWahl(U.sheet.f), l = meineTermine(x), name = `${w.zeiten} ${x.von} bis ${x.bis}.ics`, datei = new File([P.kalenderdatei(l, { da: w.da, weg: w.weg, thema: w.zeiten }, Date.now())], name, { type: 'text/calendar' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [datei] })) { try { await navigator.share({ files: [datei] }); } catch { return; } } // Am Handy öffnet sich das Menü zum Teilen, zum Beispiel für eine E-Mail an sich selbst
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+    await tu(() => merkeDir({ datei: { ...x, summe: pruefsumme(l) } }), 'Datei gespeichert.');
+  },
   einladen: fuer => { const s = { typ: 'einladen', fuer, f: {} }; fenster(s); heim.einladen(fuer).then(x => Object.assign(s, x), e => { console.warn(e); s.hakt = true; }).then(() => { if (U.sheet === s) { zeichneSheet(true); merke(); } }); },
   einladungtext: () => kopiere(einladung(U.sheet), 'Einladung kopiert.'), einladungteilen: () => navigator.share({ text: einladung(U.sheet) }).catch(() => {}),
   geraetweg: (v, el) => sicher(el, () => tu(() => heim.abmelden(v), 'Abgemeldet.')),
@@ -634,12 +730,16 @@ function sicher(el, f, text = 'Wirklich? Nochmal tippen', ob = () => '') {
   const { act, v } = el.dataset, schon = frage && frage.act === act && frage.v === v; ohneFrage(); if (schon) return f();
   frage = { act, v, text, ob, stand: ob(), uhr: setTimeout(ohneFrage, 3500) }; zeigeFrage();
 }
-let gz; function gesehen() { if (!uid || !D.kom.some(k => k.by !== ich && k.at > D.gesehen)) return; clearTimeout(gz); gz = setTimeout(() => db.doc(`data/users/${uid}/stand`).set({ gesehen: Date.now() }).catch(() => {}), 2500); }
+let gz; function gesehen() { if (!uid || !D.kom.some(k => k.by !== ich && k.at > D.gesehen)) return; clearTimeout(gz); gz = setTimeout(() => merkeDir({ gesehen: Date.now() }).catch(() => {}), 2500); }
 
 let schluck = false; // nach dem Ziehen folgt noch ein Klick, der nicht zählt
 document.addEventListener('click', e => { if (schluck) { schluck = false; return; } const b = e.target.closest('[data-act]'); if (!b || b.disabled || b.type === 'checkbox') return; AKT[b.dataset.act](b.dataset.v, b); merke(); });
 document.addEventListener('change', e => { const b = e.target; if (b.type === 'checkbox' && b.dataset.act) { AKT[b.dataset.act](b.dataset.v, b); merke(); } });
-document.addEventListener('input', e => { const k = e.target.dataset.feld; if (k && U.sheet) { (U.sheet.f = U.sheet.f || {})[k] = e.target.value; merke(); } });
+document.addEventListener('input', e => {
+  const k = e.target.dataset.feld, s = U.sheet; if (!k || !s) return; (s.f = s.f || {})[k] = e.target.value;
+  if (s.typ === 'arbeit') { if (/^[be]\d$/.test(k)) s.f.fest[k[1]] = true; else schlageVor(s.f); zeichneSheet(false, true); }
+  merke();
+});
 document.addEventListener('focusout', e => { if (e.target.closest('#sheet') && !(e.relatedTarget && e.relatedTarget.closest('[data-act]'))) setTimeout(() => { if (wartet) neueDaten(); }, 60); });
 $('#sheet').addEventListener('cancel', e => { e.preventDefault(); schliesse(); });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') schliesse(); });
@@ -682,7 +782,7 @@ async function start(alt) {
     const echt = !snap.metadata.fromCache;
     if (echt) { da.add(k); if (soll.every(x => da.has(x))) { clearTimeout(uhr); stand = ''; } }
     if (k === 'cfg' || k === 'wunsch' || k === 'ferien' || k === 'arbeit') D[k] = snap.exists ? snap.data() : null;
-    else if (k === 'gesehen') D.gesehen = snap.exists ? snap.data().gesehen || 0 : 0;
+    else if (k === 'merker') { D.merker = snap.exists ? snap.data() : {}; D.gesehen = D.merker.gesehen || 0; }
     else D[k] = snap.docs.map(x => ({ ...x.data(), id: x.id }));
     if (!bereit && (soll.every(x => da.has(x)) || (!echt && D.cfg && D.basis.length))) bereit = true;
     neueDaten(); if (bereit && oben) { const e = $('#main').querySelector(oben[0]); if (e) rolle(hoehe(e) - oben[1]); oben = null; } // nach einer neuen Fassung wieder an derselben Stelle
@@ -690,9 +790,9 @@ async function start(alt) {
   const weg = e => { clearTimeout(uhr); console.error(e); stand = 'Die Verbindung ist unterbrochen. Bitte lade die Seite neu.'; zeichne(); };
   db.doc('config/plan').onSnapshot(fertig('cfg'), weg); db.doc('ferien/nrw').onSnapshot(fertig('ferien'), weg);
   for (const [k, c] of [['basis', 'grundplan'], ['vor', 'vorschlaege'], ['kom', 'kommentare'], ['not', 'notizen'], ['zu', 'schliesstage']]) db.collection(c).onSnapshot(fertig(k), weg);
-  if (uid) { db.doc(`data/users/${uid}/wunsch`).onSnapshot(fertig('wunsch'), weg); db.doc(`data/users/${uid}/stand`).onSnapshot(fertig('gesehen'), weg); db.doc(`data/users/${uid}/arbeit`).onSnapshot(fertig('arbeit'), weg); }
+  if (uid) { db.doc(`data/users/${uid}/wunsch`).onSnapshot(fertig('wunsch'), weg); db.doc(`data/users/${uid}/stand`).onSnapshot(fertig('merker'), weg); db.doc(`data/users/${uid}/arbeit`).onSnapshot(fertig('arbeit'), weg); }
 }
 if (heim) { heim.stelle = () => { const e = anker(); return e && [`[data-act="${e.dataset.act}"][data-v="${e.dataset.v}"]`, hoehe(e)]; }; heim.beiNeuem = () => { if (bereit) neueDaten(); }; heim.beiZiel = t => { if (U.sheet && !tippt()) schliesse(); AKT.tab(t); }; } // beiZiel: Jemand hat auf eine Mitteilung getippt
 const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
 }
-/* Fassung a785797fe36c */
+/* Fassung 662ed7ebb093 */

@@ -8,7 +8,7 @@ html,body{height:100%}
 body{margin:0;background:#fff;color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
 h1,h2,h3,p,ul,ol{margin:0}h1,h2,h3,button,summary{font-family:var(--rund);font-weight:600}
 h1{flex:1;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h2{font-size:23px;line-height:1.15}h3{font-size:19px;line-height:1.25}
-button,input,textarea{font-size:inherit;color:inherit}input,textarea{font-family:inherit}
+button,input,textarea,select{font-size:inherit;color:inherit}input,textarea,select{font-family:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 svg{display:block;flex:none}.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -86,7 +86,8 @@ nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
 .wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .wahl .kz{min-height:54px;font-size:17px;border-radius:13px;padding:4px 8px 8px}.wahl .kz .ic{width:20px;height:20px;stroke-width:3.200}
 .wahl .kz[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
-.wahl.drei{grid-template-columns:1fr 1fr 1.420fr}.wahl.drei .kz{padding-inline:4px;font-size:clamp(15px,4.350vw,17px)}
+.wahl .still,.atage .kz{background:#fff;border-color:var(--line);box-shadow:inset 0 -4px 0 var(--line)}.wahl .still[aria-pressed=true],.atage .kz[aria-pressed=true]{background:var(--b);border-color:var(--b);box-shadow:inset 0 -4px 0 var(--b2)}
+.wahl.drei{grid-template-columns:repeat(3,minmax(0,1fr))}.wahl.drei .kz{padding-inline:4px;font-size:clamp(15px,4.350vw,17px)}
 .haken{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:8px}.haken input{width:26px;height:26px;margin:0;accent-color:var(--akt);flex:none}
 .notiz{margin-top:8px;padding:9px 12px;border-radius:12px;background:#fff;overflow-wrap:anywhere;white-space:pre-wrap}.notiz small{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:var(--mut)}
 details{margin-top:10px}summary{display:flex;align-items:center;min-height:46px;cursor:pointer;list-style:none;font-weight:500}summary::-webkit-details-marker{display:none}
@@ -139,9 +140,18 @@ summary::before{content:"";width:9px;height:9px;margin:0 12px 0 4px;border:solid
 .muster{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 12px}.muster>*{min-height:44px}.muster>span{min-height:0;text-align:center;font-size:15px;color:var(--mut)}
 .schmal>section+section{margin-top:30px}
 
+/* Arbeitszeiten eintragen, Datei für Outlook */
+.knoepfe{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}.dich .tipp .btn{margin-top:10px}.bahnen p .rot{color:var(--akt2);font-weight:700}
+.sb h3{margin:20px 0 8px}.atage{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.atage .kz{min-height:50px;font-size:17px;border-radius:13px}.atage .kz[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.strecke{display:grid;grid-template-columns:minmax(0,1fr) 142px;align-items:center;gap:10px;margin-top:8px;font-weight:400}.sb details{margin-top:4px}
+.atag{padding:12px 0;border-top:2px solid var(--line)}.atag h4{margin:0;font:600 18px/1.25 var(--rund)}.atag p{color:var(--mut)}.zeiten{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:6px 0 7px}.zeiten input{margin:0;text-align:center}
+.atag .urteil{color:var(--akt2);font-weight:700}.atag .gut{display:flex;align-items:center;gap:6px;color:#23724a}.gut .ic{width:20px;height:20px;stroke-width:3.200}
+.schau{list-style:none;margin:12px 0 0;padding:4px 14px;border-radius:14px;background:var(--feld)}.schau li{padding:8px 0}.schau li+li{border-top:2px solid #fff}.schau b,.schau span{display:block}.folge{padding-left:22px;display:grid;gap:8px}.folge+.mut{margin-top:12px;font-size:16px}
+
 /* Fenster */
 label{display:block;font-weight:700;margin-top:16px}label small{font-weight:400;color:var(--mut);font-size:15px;display:block}
-input:not([type=checkbox]),textarea{width:100%;min-height:50px;padding:10px 12px;font-size:17px;border:2px solid #b3a5c9;border-radius:12px;background:#fff;margin-top:6px}textarea{min-height:88px;resize:vertical}
+input:not([type=checkbox]),textarea,select{width:100%;min-height:50px;padding:10px 12px;font-size:17px;border:2px solid #b3a5c9;border-radius:12px;background:#fff;margin-top:6px}textarea{min-height:88px;resize:vertical}select,input:is([type=time],[type=date]){-webkit-appearance:none;appearance:none}
+select{padding-right:34px;background:linear-gradient(45deg,#0000 50%,var(--akt) 50%) calc(100% - 20px) 55%/7px 7px no-repeat,linear-gradient(-45deg,#0000 50%,var(--akt) 50%) calc(100% - 13px) 55%/7px 7px no-repeat,#fff}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:600px;max-height:92dvh;background:#fff;color:var(--ink);border-radius:22px 22px 0 0;overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#33254a80}
 .st{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:2px solid var(--line)}.st h2{flex:1}
@@ -162,4 +172,4 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#332
 }
 @media(hover:hover) and (pointer:fine){.tag:hover,.et:hover{background:var(--feld)}.tg[aria-pressed=false]:hover{outline:3px solid #b3a5c9;outline-offset:-1px}.wahl .kz:hover,.btn:hover{filter:brightness(1.04)}}
 @media(prefers-reduced-motion:no-preference){.sucht i{animation:hopp 1.2s ease-in-out infinite}.sucht i:nth-child(2){animation-delay:.15s}.sucht i:nth-child(3){animation-delay:.3s}@keyframes hopp{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}.frisch{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(-6px)}}}
-/* Fassung a785797fe36c */
+/* Fassung 662ed7ebb093 */

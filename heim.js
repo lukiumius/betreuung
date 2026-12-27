@@ -15,6 +15,7 @@ const lege = (k, v) => { try { if (v == null) localStorage.removeItem('betreuung
 const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const SAFARI = /Version\/.*Safari\//.test(navigator.userAgent); // Nicht in Chrome auf dem iPhone und nicht im Fenster einer anderen App
 const ALSAPP = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const VERSION = +(/\d+/.exec($('header small')?.textContent) || [0])[0]; // steht im Kopf der Seite, bauen.mjs zählt sie weiter
 const GERAET = /iPhone/.test(navigator.userAgent) ? 'iPhone' : IPHONE ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-Handy' : /Mac/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows-Rechner' : 'Gerät';
 
 /* ---------- Verbindung zur Datenbank ----------
@@ -33,13 +34,16 @@ async function ruf(fn, args) {
 }
 function nimm(neu) {
   if (!neu.gleich) { if (frisch && z && neu.stand < z.stand) return; z = neu; lege('stand', z); } // Eine ältere Antwort kann eine neuere überholen
-  frisch = true; gibFrei(); if (document.body.classList.contains('ein')) return; // Solange eine Anleitung zu sehen ist, malt die App nicht darüber
+  frisch = true; gibFrei(); const weiteste = Math.max(...z.geraete.map(g => g.version || 0)); if (weiteste > VERSION && weiteste !== gehoert) { gehoert = weiteste; sieNach(0); } // Ein anderes Gerät ist schon weiter
+  if (document.body.classList.contains('ein')) return; // Solange eine Anleitung zu sehen ist, malt die App nicht darüber
   hoerer.forEach(zeig); heim.beiNeuem?.();
 }
-const frag = () => unterwegs ||= ruf('kal_lesen', { geraet, seit: z ? z.stand : null }).then(nimm).finally(() => { unterwegs = null; });
+const frag = () => unterwegs ||= ruf('kal_lesen', { geraet, seit: z ? z.stand : null, version: VERSION || null }).then(nimm).finally(() => { unterwegs = null; });
 const still = () => geraet ? frag().catch(() => {}) : null;
-// Solange die App zu sehen ist, fragt sie alle 15 Sekunden nach Neuem. Hat sie noch keine Verbindung, öfter.
-function takt() { clearTimeout(uhr); uhr = setTimeout(async () => { if (document.visibilityState === 'visible') await still(); takt(); }, frisch ? 15000 : 4000); }
+// Solange die App zu sehen ist, fragt sie alle 15 Sekunden nach Neuem. Hat sie noch keine Verbindung, öfter. Nach einer neuen Fassung sieht sie alle zehn Minuten.
+function takt() { clearTimeout(uhr); uhr = setTimeout(async () => { if (document.visibilityState === 'visible') { await still(); sieNach(6e5); } takt(); }, frisch ? 15000 : 4000); }
+let gehoert = 0, nachgesehen = Date.now(); // beim Öffnen sieht der Browser selbst nach
+function sieNach(abstand) { if (Date.now() - nachgesehen < abstand) return; nachgesehen = Date.now(); navigator.serviceWorker?.ready.then(r => r.update()).catch(() => {}); }
 const schreib = async (op, pfad, daten = null) => { const alt = z.doks[pfad]; nimm(await ruf('kal_schreiben', { geraet, ops: [{ op, pfad, daten, ...(alt && pfad.startsWith('vorschlaege/') ? { wenn: alt.at } : {}) }] })); }; // wenn: gilt nur für die Fassung, die zu sehen war
 
 // Dieselbe Schnittstelle wie die Datenbank in Claude: Wer zuhört, bekommt erst den gespeicherten Stand, dann jede Änderung.
@@ -86,7 +90,7 @@ async function ferien(heute) { // Offene Schnittstelle OpenHolidays, höchstens 
 
 const bloecke = (c, still) => `<span class="code" ${still ? 'aria-hidden="true"' : `role="img" aria-label="${esc(vier(c))}"`}>${Array.from({ length: 8 }, (_, i) => `<i class="${i < 4 ? 'a' : 'b'}${c[i] ? '' : ' leer'}">${esc(c[i] || '')}</i>`).join('')}</span>`, vier = c => `${c.slice(0, 4)} ${c.slice(4)}`;
 const heim = window.heim = {
-  geraete: () => z?.geraete || [], anderePush: () => !!z?.andere_push, bloecke, vier, ferien, pushAus,
+  version: VERSION, geraete: () => z?.geraete || [], anderePush: () => !!z?.andere_push, bloecke, vier, ferien, pushAus,
   // an, aus, gesperrt, startbildschirm = geht auf dem iPhone erst von dort, nie = dieser Browser kann es nicht
   push: () => !kannPush ? IPHONE && !ALSAPP ? 'startbildschirm' : 'nie' : Notification.permission === 'denied' ? 'gesperrt' : dieses()?.push ? 'an' : 'aus',
   pushAn: async () => { const ok = await pushAn(); if (ok) lege('abo', (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.endpoint); return ok; },
@@ -151,17 +155,16 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.clos
 
 /* ---------- Start ---------- */
 if ('serviceWorker' in navigator) {
-  const hatte = !!navigator.serviceWorker.controller; let zuletzt = Date.now();
+  const hatte = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('Ohne Netz geht es auf diesem Gerät nicht', e));
   // Eine neue Fassung ist da: Einmal neu laden, der Bildschirm bleibt, wie er war
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (ansicht) lege('ansicht', { ...ansicht, oben: heim.stelle?.() }); location.reload(); });
   navigator.serviceWorker.addEventListener('message', e => { still(); if (e.data?.ziel) location.hash = new URL(e.data.ziel, location.href).hash; });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - zuletzt > 36e5) { zuletzt = Date.now(); navigator.serviceWorker.ready.then(r => r.update()).catch(() => {}); } });
 }
-addEventListener('online', still); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') still(); });
+addEventListener('online', still); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { still(); sieNach(6e4); } });
 addEventListener('hashchange', () => { const c = codeImLink(); if (!geraet && c) { code = c; seite('code'); return; } const t = holZiel(); if (t && geraet) { still(); heim.beiZiel?.(t); } });
 try { meldung = sessionStorage.getItem('betreuung.meldung') || ''; sessionStorage.removeItem('betreuung.meldung'); } catch { }
 if (geraet) { if (codeImLink()) history.replaceState(null, '', location.pathname); starte(); still()?.then(() => pushPruefen()).catch(e => console.warn('Mitteilungen', e)); }
 else seite(IPHONE && !ALSAPP && !meldung ? 'startbildschirm' : 'code');
 }
-/* Fassung a785797fe36c */
+/* Fassung 662ed7ebb093 */
