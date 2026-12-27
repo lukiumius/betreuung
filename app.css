@@ -31,7 +31,7 @@ nav button[aria-current]{color:var(--ink);font-weight:600}nav button[aria-curren
 nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
 
 /* Knöpfe zum Drücken */
-.btn{font-family:var(--rund);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:9px 18px 12px;border-radius:14px;border:2px solid var(--line);background:#fff;box-shadow:inset 0 -4px 0 var(--line);font-size:17px;line-height:1.15;text-align:center}
+.btn{font-family:var(--rund);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:9px 18px 12px;border-radius:14px;border:2px solid var(--line);background:#fff;box-shadow:inset 0 -4px 0 var(--line);font-size:17px;line-height:1.15;text-align:center;text-decoration:none;color:inherit}
 .btn.voll{background:var(--akt);border-color:var(--akt);box-shadow:inset 0 -4px 0 var(--akt2);color:#fff}
 .btn:active,.wahl .kz:active{transform:translateY(2px);box-shadow:none}
 .btn:disabled{opacity:.45;cursor:default;transform:none}

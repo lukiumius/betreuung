@@ -132,6 +132,7 @@ function hinweis() {
   if (U.modell) return vorschau();
   const an = esc(du()), h = P.today(), st = gilt.start(), los = st > h ? ` Los geht es am ${P.datum(st)}.` : '', kn = (akt, t, v = '') => `<button class="btn voll" data-act="${akt}" data-v="${v}">${t}</button>`;
   if (!D.basis.length) return '';
+  if (/^https:\/\/[a-z0-9.-]+\//i.test(cfg.umgezogen)) return `<div class="hinweis"><div><p><b>Der Kalender ist umgezogen.</b> Was du hier änderst, sieht ${an} nicht.</p><a class="btn voll" href="${esc(cfg.umgezogen)}" target="_blank" rel="noopener">Zum neuen Kalender</a></div></div>`;
   if (heim && ich === 'a' && !heim.geraete().some(g => g.person === 'b')) return `<div class="hinweis"><div><p><b>${an} ist noch nicht dabei.</b></p>${kn('einladen', 'Einladen', 'b')}</div></div>`;
   if (antwort().length) return `<div class="hinweis"><div><p><b>${an} hat dir etwas vorgeschlagen.</b></p>${kn('tab', 'Ansehen', 'vorschlaege')}</div></div>`;
   if (einig()) return `<div class="hinweis ja"><div><p>${ic('haken')}Dieser Plan ist abgemacht.</p></div></div>`;

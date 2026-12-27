@@ -1,6 +1,6 @@
 /* Hält die App auf dem Gerät bereit, auch ohne Netz, und zeigt Mitteilungen. Eine neue Fassung kommt immer als Ganzes: Erst wenn alle ihre Dateien da sind,
    löst sie die alte ab. */
-const FASSUNG = '78b25610af7c', DATEIEN = ["./","plan.js?v=78b25610af7c","heim.js?v=78b25610af7c","app.js?v=78b25610af7c","app.css?v=78b25610af7c","heim.css?v=78b25610af7c","schrift.css?v=78b25610af7c","manifest.webmanifest","einladung.webmanifest","symbol-180.png","symbol-192.png","symbol-512.png","symbol-maske.png","zeichen.png","schrift/atkinson-400.woff2","schrift/atkinson-700.woff2","schrift/fredoka-500.woff2","schrift/fredoka-600.woff2"], LAGER = 'betreuung-' + FASSUNG;
+const FASSUNG = '00f676e3b5ac', DATEIEN = ["./","plan.js?v=00f676e3b5ac","heim.js?v=00f676e3b5ac","app.js?v=00f676e3b5ac","app.css?v=00f676e3b5ac","heim.css?v=00f676e3b5ac","schrift.css?v=00f676e3b5ac","manifest.webmanifest","einladung.webmanifest","symbol-180.png","symbol-192.png","symbol-512.png","symbol-maske.png","zeichen.png","schrift/atkinson-400.woff2","schrift/atkinson-700.woff2","schrift/fredoka-500.woff2","schrift/fredoka-600.woff2"], LAGER = 'betreuung-' + FASSUNG;
 
 addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(LAGER); await c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' })));
