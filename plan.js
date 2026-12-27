@@ -283,11 +283,12 @@
     }
     for (const z of l) {
       const tage = range(z.von, z.bis), amTag = tage.some(s => d[s] && d[s].c !== undefined);
-      const wessen = plan => { const x = tage.map(plan.day), pflege = amTag ? x.filter(y => y.art === 'betreuung') : []; return reihe(pflege.length ? pflege.map(wer) : x.map(y => y.n)); };
-      const neu = wessen(nachher), pflege = amTag ? tage.map(nachher.day).filter(x => x.art === 'betreuung' && bei(x.c)) : [], nurTag = pflege.some(x => person(x.c) && x.c !== x.n) || pflege.some(x => oma(x.c)) && !pflege.some(x => oma(x.c) && x.c === x.n);
+      const wessen = (plan, alle) => { const x = tage.map(plan.day), pflege = amTag ? x.filter(y => y.art === 'betreuung') : []; return reihe(alle ? x.map(wer) : pflege.length ? pflege.map(wer) : x.map(y => y.n)); };
+      // gleich = Am Tag war und ist nichts vergeben. Dann zählt die ganze Woche mit ihrem Wochenende.
+      const gleich = String(wessen(nachher)) === 'offen' && (!amTag || String(wessen(vorher)) === 'offen'), neu = wessen(nachher, gleich), pflege = amTag ? tage.map(nachher.day).filter(x => x.art === 'betreuung' && bei(x.c)) : [], nurTag = pflege.some(x => person(x.c) && x.c !== x.n) || pflege.some(x => oma(x.c)) && !pflege.some(x => oma(x.c) && x.c === x.n);
       if (amTag && !nurTag && neu.length === 1 && bei(neu[0])) for (const k of [-1, 1]) // Tage am Rand der Woche, die ohnehin schon so sind, gehören dazu.
         for (let e = k < 0 ? 'von' : 'bis', x; (x = add(z[e], k)) && monday(x) === monday(z.von) && wem(x) === neu[0]; ) z[e] = x;
-      Object.assign(z, { alt: wessen(vorher), neu, amTag, ohneKita: pflege.some(x => !x.grund), nurTag });
+      Object.assign(z, { alt: wessen(vorher, gleich), neu, amTag, ohneKita: pflege.some(x => !x.grund), nurTag });
     }
     return l.reduce((o, z) => {
       const v = o[o.length - 1];
@@ -361,4 +362,4 @@
   const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, schultag, wer, abschnitte, lies, stelle, omawoche, teile, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung 6beea173d1c3 */
+/* Fassung 65720492d19a */

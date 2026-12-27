@@ -164,4 +164,4 @@ try { meldung = sessionStorage.getItem('betreuung.meldung') || ''; sessionStorag
 if (geraet) { if (codeImLink()) history.replaceState(null, '', location.pathname); starte(); still()?.then(() => pushPruefen()).catch(e => console.warn('Mitteilungen', e)); }
 else seite(IPHONE && !ALSAPP && !meldung ? 'startbildschirm' : 'code');
 }
-/* Fassung 6beea173d1c3 */
+/* Fassung 65720492d19a */

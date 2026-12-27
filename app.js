@@ -325,7 +325,9 @@ function reihe(grosse, kleine) {
   }
   zu(); return `<div class="raster">${html}</div>`;
 }
-const wessen = a => P.lies(a.von, a.bis, meiner).wer, voll = a => !['', 'w'].includes(wessen(a)), geloescht = a => !wessen(a) && P.range(a.von, a.bis).some(s => W.d[s]);
+// Lässt sich hier etwas löschen? In den Ferien alles, was nicht ganz offen ist, sonst nur, was anders ist als immer.
+const wessen = a => P.lies(a.von, a.bis, meiner).wer, ferienzeit = a => a.von.slice(5) === '12-24' || P.range(a.von, a.bis).some(s => { const d = meiner.day(s); return d.grund && d.art !== 'frei'; }), leer = a => P.range(a.von, a.bis).every(s => meiner.night(s) === 'offen');
+const voll = a => ferienzeit(a) ? !leer(a) : !['', 'w'].includes(wessen(a)), geloescht = a => leer(a) && P.range(a.von, a.bis).some(s => W.d[s]);
 function vBlock(f) {
   const l = P.abschnitte(f), etwas = l.some(voll);
   return `<section class="fk" id="f-${f.id}"><header>${bildchen(f)}<div><h2>${esc(f.name)}</h2><p class="mut">${P.vonBis(f.from, f.to)}</p>${f.kitaBis ? `<p class="mut">Letzter Kita-Tag: ${P.lang(f.kitaBis)}</p>` : ''}</div></header>${f.from === f.to ? '' : `<div class="wt" aria-hidden="true">${P.WT.map(w => `<span>${w}</span>`).join('')}</div>`}${l.map(wochenzeile).join('')}${l.length > 1 && (etwas || l.some(geloescht)) ? `<div class="kfuss"><button class="link" data-act="${etwas ? 'loeschen' : 'zurueckholen'}" data-v="${f.id}">${etwas ? 'Alles löschen' : 'Zurückholen'}</button></div>` : ''}</section>`;
@@ -353,7 +355,7 @@ function segmente(tage, l) { // Eine Woche als Klötze von Montag bis Sonntag
 }
 function wochenkarte(a, l, tage, neu) {
   const k = esc(kind()), xmas = a.von.slice(5) === '12-24', pflege = tage.some(d => d.grund && d.art !== 'frei'), kita = tage.some(d => d.ort === 'kita' && d.art !== 'frei'), we = tage.some(d => P.dow(d.s) > 4), p = esc(nm(l.wer));
-  const vier = xmas ? [] : pflege ? [['g', 'Ganztag']] : [['w', wieImmer(a.von, a.bis)]], weitere = pflege && !xmas ? ['oa', 'ob'] : [], oma = P.oma(l.wer), abends = oma && !l.nachts ? tage.filter(d => d.n !== l.wer) : [], teils = abends.length && abends.length < tage.length, amWe = wochenende(meiner, a.von, a.bis), nurTag = P.bei(l.wer) && !l.nachts && !teils, weg = !l.wer && neu;
+  const vier = xmas ? [] : pflege ? [['g', 'Ganztag']] : [['w', wieImmer(a.von, a.bis)]], weitere = pflege && !xmas ? ['oa', 'ob'] : [], oma = P.oma(l.wer), abends = oma && !l.nachts ? tage.filter(d => d.n !== l.wer) : [], teils = abends.length && abends.length < tage.length, amWe = wochenende(meiner, a.von, a.bis), nurTag = P.bei(l.wer) && !l.nachts && !teils, weg = geloescht(a);
   const satz = l.wer === 'z' ? `${k} ist am Tag mit ${esc(beide())} zusammen. ${nurTag ? 'Abends ist es wie in jeder Woche.' : `Wo ${k} schläft, entscheiden beide spontan.`}`
     : l.wer === 'a' || l.wer === 'b' ? nurTag ? `${p} ist am Tag bei ${k}. Abends ist es wie in jeder Woche.` : !pflege && !kita ? `${k} geht in die Schule und ist sonst die ganze Zeit bei ${p}.` : `${k} ist die ganze Zeit bei ${p}, auch nachts${we ? ' und am Wochenende' : ''}.`
     : { g: `${k} ist am Tag im Ganztag der Schule. Abends und am Wochenende ist es wie in jeder Woche.`, w: kita ? 'Die Kita hat offen. Alles ist wie in jeder Woche.' : 'Alles ist wie in jeder Woche.', '': tage.every(d => d.n === 'offen') ? `Diese Woche ist noch offen. Plant sie zusammen, am besten mit wenigen Wechseln für ${k}.` : `Hier fehlt noch jemand: Wer passt am Tag auf ${k} auf?`, '?': 'Die Tage sind verschieden. Was du hier wählst, gilt für die ganze Woche.' }[l.wer] || (nurTag ? `${esc(wer(l.wer))} passt am Tag auf. Abends ist es wie in jeder Woche.` : teils && we ? `${k} ist von Montag bis Freitag bei ${esc(wer(l.wer))}, auch nachts. Am Wochenende ist ${k} bei ${esc(wer(amWe))}.` : `${k} ist ${teils ? '' : 'die ganze Zeit '}bei ${esc(wer(l.wer))}, auch nachts${we ? ' und am Wochenende' : ''}.${abends.map(d => ` Nur in der Nacht zum ${P.vonBis(P.add(d.s, 1), P.add(d.s, 1))} schläft ${k} bei ${esc(wer(d.n))}.`).join('')}`);
@@ -361,7 +363,7 @@ function wochenkarte(a, l, tage, neu) {
   <p style="margin-top:10px">${satz}${neu && !weg ? ' <button class="link" data-act="zuruecknehmen">Zurücknehmen</button>' : ''}</p>${urlaubssatz(tage)}${vorschlagHier(a.von, a.bis)}
   ${oma && we && !nurTag ? `<div id="wochenende"><p class="frage">Und wer hat ${k} am Wochenende?</p><div class="wahl drei">${[...PERS, l.wer].map(w => klotz('wochenende', w, wer(w), amWe === w)).join('')}</div></div>` : ''}
   ${weitere.length || P.bei(l.wer) && !xmas && (pflege || kita) ? `<details id="mehr"${oma ? ' open' : ''}><summary>Andere Möglichkeiten</summary>${weitere.length ? `<div class="wahl">${weitere.map(w => klotz('nimm', w, wer(w), l.wer === w)).join('')}</div>` : ''}${P.bei(l.wer) && l.wer !== 'z' && (pflege || kita) ? `<label class="haken"><input type="checkbox" data-act="nurtag"${nurTag ? ' checked' : ''}><span>Nur am Tag, abends wie in jeder Woche</span></label>` : ''}</details>` : ''}
-  <div class="reihe" style="margin-top:14px">${tage.length > 1 ? '<button class="btn" data-act="aufteilen">Tage aufteilen</button>' : ''}${weg ? '<button class="btn" data-act="zurueckholen">Zurückholen</button>' : (pflege || xmas) && l.wer ? `<button class="btn" data-act="loeschen">${ic('weg')}Löschen</button>` : ''}</div>
+  <div class="reihe" style="margin-top:14px">${tage.length > 1 ? '<button class="btn" data-act="aufteilen">Tage aufteilen</button>' : ''}${weg ? '<button class="btn" data-act="zurueckholen">Zurückholen</button>' : ferienzeit(a) && !leer(a) ? `<button class="btn" data-act="loeschen">${ic('weg')}Löschen</button>` : ''}</div>
 </div>`;
 }
 /* Eine Woche aufteilen: Erst Tage antippen, dann wählen, wer das Kind hat. U.teil = {tage, fertig}: Nach der Wahl bleibt die Auswahl stehen,
@@ -566,11 +568,11 @@ function vergib(von, bis, w, nurTag) {
 function vergibTage(w, nurTag) {
   const d = w ? P.teile(U.teil.tage, w, meiner, nurTag) : Object.fromEntries(U.teil.tage.map(s => [s, { n: 'offen', c: '' }])); U.teil = { ...U.teil, fertig: true }; setze(x => rein(x, d));
 }
-/* Was für eine Woche geplant ist, löschen: Ferien sind dann ganz offen, Wochen mit Kita oder Schule laufen wie immer. War die Woche ohnehin offen, gilt wieder das.
+/* Was für eine Woche geplant ist, löschen: Ferien sind dann ganz offen, auch nachts und am Wochenende. Wochen mit Kita oder Schule laufen wie immer.
    U.weg merkt sich, was in meinem Wunschplan stand, damit sich alles zurückholen lässt. */
 const raeume = l => setze(w => { for (const { von, bis } of l) {
-  const tage = P.range(von, bis), frei = von.slice(5) === '12-24' || tage.some(s => { const x = meiner.day(s); return x.grund && x.art !== 'frei'; }), offen = !P.lies(von, bis, gilt).wer, wieder = frei ? null : P.stelle(von, bis, 'w', meiner);
-  for (const s of tage) { U.weg = { ...U.weg, [s]: w.d[s] || null }; rein(w, { [s]: offen ? { n: gilt.night(s), c: gilt.day(s).c } : frei ? { n: 'offen', c: '' } : wieder[s] }); }
+  const frei = ferienzeit({ von, bis }), wieder = P.stelle(von, bis, 'w', meiner);
+  for (const s of P.range(von, bis)) { U.weg = { ...U.weg, [s]: w.d[s] || null }; rein(w, { [s]: frei ? { n: 'offen', c: '' } : wieder[s] }); }
 } });
 const holZurueck = l => setze(w => { for (const { von, bis } of l) for (const s of P.range(von, bis)) { if (U.weg?.[s]) w.d[s] = U.weg[s]; else delete w.d[s]; } });
 const ohneModell = () => { if (U.modell) { U.modell = ''; U.tage = null; rechne(); } }; // Die Vorschau gibt es nur im Kalender
@@ -736,4 +738,4 @@ async function start(alt) {
 if (heim) { heim.beiNeuem = () => { if (bereit) neueDaten(); }; heim.beiZiel = t => { if (U.sheet && !tippt()) schliesse(); AKT.tab(t); }; } // beiZiel: Jemand hat auf eine Mitteilung getippt
 const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
 }
-/* Fassung 6beea173d1c3 */
+/* Fassung 65720492d19a */
