@@ -163,11 +163,11 @@
       return k;
     };
     const naechte = (von, bis) => { const r = { a: 0, b: 0 }; for (const s of range(von, bis)) { const n = night(s); if (n in r) r[n]++; } return r; };
-    const start = () => [...rh.map(x => x.from), ...Object.keys(ov)].sort()[0] || '';
+    const start = () => rh.length ? rh[0].from : Object.keys(ov).sort()[0] || ''; // Einzelne Tage davor, zum Beispiel ein Geburtstag, zählen nicht als Beginn
     return { day, night, rhythmus, urlaub, naechte, start, fest: s => !!ov[s] };
   }
 
-  const person = c => c === 'a' || c === 'b' || c === 'z';
+  const person = c => c === 'a' || c === 'b' || c === 'z', schultag = d => d.ort === 'schule' && !d.grund && d.art !== 'frei'; // Auch wenn jemand Urlaub hat, geht das Kind an diesen Tagen in die Schule
   // Wem gehört ein Tag? Wer am Tag betreut, sonst bei wem das Kind abends ist. "offen" = noch niemand
   const wer = d => d.art === 'betreuung' ? d.c || (d.offen ? 'offen' : '') : d.n;
 
@@ -282,11 +282,12 @@
      puffer = Minuten zwischen der Ankunft und dem Moment, in dem niemand mehr auf das Kind aufpasst. spaet = dann muss die Person allerspätestens losfahren. */
   function dienst(d, wer, arbeit, cfg) {
     const wach = d.m === wer, schlaf = d.n === wer, art = d.n === 'z' || d.c === 'z' ? 'zusammen' : d.offen ? 'offen' : d.art === 'frei' ? 'frei' : d.c === wer ? 'urlaub' : 'buero';
-    if (art !== 'buero') return { art, ort: '', wach, schlaf, bringt: null, holt: null, buero: null, minuten: 0 };
-    const { pause = 0, wege = {}, buero = {} } = arbeit || {}, ort = d.c === 'g' ? 'schule' : d.c || d.ort, haus = ort === 'schule' ? 'schule' : 'kita', zu = ort === haus ? cfg.oeffnung[haus][1] : '';
-    const [an, ab] = cfg.zeiten[haus].map(min), [hin, her] = wege[haus] || [10, 25], lage = wach && schlaf ? 'beides' : wach ? 'bringen' : schlaf ? 'abholen' : 'keiner', eigen = lage + dow(d.s), b = (eigen in buero ? buero[eigen] : buero[lage]) || null;
+    const { pause = 0, wege = {}, buero = {} } = arbeit || {}, ort = schultag(d) ? 'schule' : art !== 'buero' ? '' : d.c === 'g' ? 'schule' : d.c || d.ort, haus = ort === 'schule' ? 'schule' : 'kita', zu = ort === haus ? cfg.oeffnung[haus][1] : '';
+    const [an, ab] = cfg.zeiten[haus].map(min), [hin, her] = wege[haus] || [10, 25], bringt = wach && ort ? { los: stunden(an - hin), da: stunden(an) } : null;
+    if (art !== 'buero') return { art, ort, wach, schlaf, bringt, holt: null, buero: null, minuten: 0 };
+    const lage = wach && schlaf ? 'beides' : wach ? 'bringen' : schlaf ? 'abholen' : 'keiner', eigen = lage + dow(d.s), b = (eigen in buero ? buero[eigen] : buero[lage]) || null;
     const da = Math.max(ab, b ? min(b[1]) + her : 0);
-    return { art, ort, wach, schlaf, bringt: wach ? { los: stunden(an - hin), da: stunden(an) } : null,
+    return { art, ort, wach, schlaf, bringt,
       holt: schlaf ? { los: stunden(da - her), da: stunden(da), zu, puffer: zu ? min(zu) - da : null, spaet: zu ? stunden(min(zu) - her) : '' } : null,
       buero: b, minuten: b ? min(b[1]) - min(b[0]) - pause : 0 };
   }
@@ -322,7 +323,7 @@
     return n === 1 ? mitJahr(gr[0].von, gr[0].bis) : wie(n);
   }
 
-  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, wer, abschnitte, lies, stelle, vorschlag, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
+  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, schultag, wer, abschnitte, lies, stelle, vorschlag, unterschied, gruppen, min, stunden, dienst, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung 580f9a9f59c0 */
+/* Fassung 1247428db5ce */

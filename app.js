@@ -154,7 +154,7 @@ function monat() {
   const zelle = s => {
     if (!drin(s)) return '<span></span>';
     const d = tag(s), kl = kloetze(d), davor = kl.length > 1 && d.n !== 'z' ? kl[0].w : '', n = notizen(s).length, f = fremd(s, s).length, offen = d.offen && d.n !== 'offen', an = t && t.von <= s && s <= t.bis;
-    const was = `${P.lang(s)}: ${d.n === 'z' ? 'Abends zusammen' : d.n === 'offen' ? 'Noch offen' : d.n ? 'Abends bei ' + nm(d.n) : 'Nicht geplant'}${U.modell && (d.stn || d.stc) ? ', anders als jetzt' : d.stn === 'neu' || d.stc === 'neu' ? ', dein Wunsch' : d.stn || d.stc ? ', dein Vorschlag' : ''}${davor ? `, davor ${davor === 'z' ? 'mit beiden' : 'bei ' + wer(davor)}` : ''}${d.ft ? ', ' + d.ft : ''}${d.ferien ? ', ' + d.ferien.name : ''}${offen ? ', Betreuung noch offen' : ''}${f ? `, Vorschlag von ${du()}` : ''}${n ? ', Notiz' : ''}`;
+    const was = `${P.lang(s)}: ${d.n === 'z' ? 'Abends zusammen' : d.n === 'offen' ? 'Noch offen' : d.n ? 'Abends bei ' + nm(d.n) : d.c === 'z' ? 'Zusammen' : 'Nicht geplant'}${U.modell && (d.stn || d.stc) ? ', anders als jetzt' : d.stn === 'neu' || d.stc === 'neu' ? ', dein Wunsch' : d.stn || d.stc ? ', dein Vorschlag' : ''}${davor ? `, davor ${davor === 'z' ? 'mit beiden' : 'bei ' + wer(davor)}` : ''}${d.ft ? ', ' + d.ft : ''}${d.ferien ? ', ' + d.ferien.name : ''}${offen ? ', Betreuung noch offen' : ''}${f ? `, Vorschlag von ${du()}` : ''}${n ? ', Notiz' : ''}`;
     return `<button class="tag${d.ferien ? ' fe' : ''}${d.ft || P.dow(s) === 6 ? ' rot' : ''}${an ? ' an' : ''}${s === h ? ' jetzt' : ''}" data-act="tag" data-v="${s}" aria-expanded="${!!an}" aria-label="${esc(was)}"><span class="nr">${+s.slice(8)}</span>${f ? ic('brief') : offen ? ic('frage') : n ? ic('notiz') : ''}${kl.map(k => bauklotz(k.art, k.w, k.text, k.st)).join('')}</button>`;
   };
   const alle = P.range(eins, letzter).map(tag), arten = alle.map(kloetze), dazu = [...ferien.filter(f => f.from <= letzter && f.to >= eins).map(f => `<button data-act="zuferien" data-v="${f.id}">${bildchen(f)}<span class="link">${esc(f.name)}</span></button>`),
@@ -167,8 +167,8 @@ function monat() {
 /* Ein Tag als Bauklötze: Unten mit Mond, wo das Kind schläft. Ist es vorher bei jemand anderem, steht das darüber. Dabei zählt der Reihe nach:
    beide zusammen, die Oma, die Person, bei der es aufwacht, die Person am Tag. An gemeinsamen Tagen ist der Schlafplatz noch offen. */
 function kloetze(d) {
-  if (!d.n) return [];
   const zus = d.n === 'z', oben = (w, text, st) => [{ art: 'morgens', w, text, st }];
+  if (!d.n) return d.c === 'z' ? oben('z', 'Beide', d.stc) : []; // vor dem Beginn des Plans
   const vorher = zus || d.c === 'z' ? oben('z', 'Beide', d.stc || (zus ? d.stn : '')) : farbe(d.c) === 'o' ? oben(d.c, 'Oma', d.stc)
     : PERS.includes(d.m) && d.m !== d.n ? oben(d.m, nm(d.m), tag(P.add(d.s, -1)).stn) : PERS.includes(d.c) && d.c !== d.n ? oben(d.c, nm(d.c), d.stc) : [];
   return [...vorher, { art: 'nachts', w: d.n, text: zus ? '?' : d.n === 'offen' ? 'offen' : nm(d.n), st: d.stn }];
@@ -181,15 +181,16 @@ const kartenkopf = t => `<div class="ko"><h3>${esc(t)}</h3><button class="btn ru
 const vorschlagHier = (von, bis) => fremd(von, bis).length ? `<p class="lage"><b>${esc(du())} schlägt hier etwas vor.</b> <button class="link" data-act="tab" data-v="vorschlaege">Ansehen</button></p>` : '';
 function tagzeilen(d) { // Der Tag in Worten: morgens, nachmittags, nachts
   const k = kind(), schule = d.c === 'g' || d.ort === 'schule', [br, ab] = cfg.zeiten[schule ? 'schule' : 'kita'], frei = d.n === 'offen', wohin = d.c === 'g' ? 'in den Ganztag' : schule ? 'in die Schule' : 'in die Kita', z = [];
-  if (!d.n) return [['frage', 'Hier ist noch nichts geplant.']];
+  const bringen = ['ranzen', P.person(d.m) && d.m !== 'z' ? `${nm(d.m)} bringt ${k} um ${br} Uhr ${wohin}.` : `Um ${br} Uhr geht es ${wohin}.`], trotzdem = d.art === 'betreuung' && P.schultag(d); // Urlaub an einem Schultag
+  if (!d.n && !d.c) return [['frage', 'Hier ist noch nichts geplant.']];
   if (frei && !d.c && d.art !== 'normal') return [['frage', 'Hier ist noch nichts vergeben. Plant diesen Tag zusammen.']];
-  if (d.n === 'z' || d.c === 'z') z.push(['haus', `${k} ist mit ${beide()} zusammen.`]);
-  else if (d.art === 'normal' || d.c === 'g') z.push(['ranzen', P.person(d.m) && d.m !== 'z' ? `${nm(d.m)} bringt ${k} um ${br} Uhr ${wohin}.` : `Um ${br} Uhr geht es ${wohin}.`], ['haus', frei ? `Wer ${k} um ${ab} Uhr abholt, ist noch offen.` : `${nm(d.n)} holt ${k} um ${ab} Uhr ab.`]);
+  if (d.n === 'z' || d.c === 'z') z.push(...(trotzdem ? [bringen] : []), ['haus', `${trotzdem ? `Danach ist ${k}` : `${k} ist`} mit ${beide()} zusammen.`]);
+  else if (d.art === 'normal' || d.c === 'g') z.push(bringen, ['haus', frei ? `Wer ${k} um ${ab} Uhr abholt, ist noch offen.` : `${nm(d.n)} holt ${k} um ${ab} Uhr ab.`]);
   else if (d.art === 'frei') z.push(['sonne', d.m === d.n || !PERS.includes(d.m) ? `${k} ist bei ${nm(d.n)}.` : `${k} wechselt von ${nm(d.m)} zu ${nm(d.n)}.`]);
   else if (!d.c) z.push(['frage', `Am Tag noch offen: Wer passt auf ${k} auf?`]);
-  else if (P.person(d.c)) z.push(...(PERS.includes(d.m) && d.m !== d.c ? [['haus', `${nm(d.m)} bringt ${k} morgens zu ${nm(d.c)}.`]] : []), ['sonne', `${nm(d.c)} hat ${cfg.arbeitstage[d.c].includes(P.dow(d.s)) ? 'Urlaub' : 'frei'} und ist bei ${k}.`]);
+  else if (P.person(d.c)) z.push(...(trotzdem ? [bringen] : PERS.includes(d.m) && d.m !== d.c ? [['haus', `${nm(d.m)} bringt ${k} morgens zu ${nm(d.c)}.`]] : []), ['sonne', `${nm(d.c)} hat ${cfg.arbeitstage[d.c].includes(P.dow(d.s)) ? 'Urlaub' : 'frei'} und ist bei ${k}.`]);
   else z.push(['haus', `${wer(d.c)} passt auf ${k} auf.`]);
-  return [...z, ['mond', d.n === 'z' ? `Wo ${k} schläft, entscheiden beide spontan.` : frei ? `Wo ${k} schläft, ist noch offen.` : `${k} schläft bei ${nm(d.n)}.`]];
+  return [...z, ...(d.n ? [['mond', d.n === 'z' ? `Wo ${k} schläft, entscheiden beide spontan.` : frei ? `Wo ${k} schläft, ist noch offen.` : `${k} schläft bei ${nm(d.n)}.`]] : [])];
 }
 function tagkarte() {
   const t = U.tage, tage = P.range(t.von, t.bis).map(tag), ein = tage.length === 1, d = tage[0], h = P.today(), neu = tage.some(x => x.stn === 'neu' || x.stc === 'neu'), vor = !neu && tage.some(x => x.stn || x.stc);
@@ -228,6 +229,8 @@ function sModelle() {
    Er rechnet mit demselben Plan wie der Kalender: Ändert sich der, ändert sich hier alles mit. */
 const planAb = () => [P.today(), meiner.start()].sort()[1], dichAb = () => U.mo || P.monday(planAb()), dienst = s => { const d = meiner.day(s); return { d, ...P.dienst(d, ich, D.arbeit, cfg) }; };
 const dieWoche = mo => P.range(mo, P.add(mo, 6)).map(dienst), std = l => P.stunden(l.reduce((n, x) => n + x.minuten, 0)), hausName = o => o === 'kita' ? 'die Kita' : 'die Schule', fremdeHand = o => o !== 'kita' && o !== 'schule';
+// Wofür ist dieser Urlaubstag? Ferien, Schließtag, sonst die Überschrift aus dem Grundplan
+const wofuer = s => { const d = meiner.day(s), t = d.ferien ? d.ferien.name.replace(/ \d{4}.*/, '') : d.grund || nachNr(D.basis).filter(x => x.d && x.d[s]).at(-1)?.title; return t ? ', ' + t : ''; };
 function vDich() {
   if (!meiner.start()) return '<p class="leer">Noch kein Plan. Der Grundplan fehlt noch.</p>';
   const mo = dichAb(), so = P.add(mo, 6), l = dieWoche(mo), erste = P.monday(planAb()), wochen = Array.from({ length: 53 }, (_, i) => P.add(erste, 7 * i)), h = P.today(), zus = [...new Set(l.filter(x => x.d.ferien && x.d.art !== 'frei').map(x => x.d.ferien.name))].join(', ');
@@ -237,10 +240,10 @@ function vDich() {
   <div class="uhren" aria-hidden="true">${[8, 10, 12, 14, 16, 18].map(u => `<span style="left:${aufBahn(u * 60)}%">${u}</span>`).join('')}</div>
   <ol class="bahnen">${l.map(bahn).join('')}</ol>
   ${zu.length ? `<p class="legende"><i class="zu"></i>Um ${zu.join(', um ')}</p>` : ''}<p class="summe">Büro in dieser Woche: <b>${std(l)} Stunden</b></p>${U.mo && U.mo !== P.monday(planAb()) ? `<div class="mitte"><button class="btn" data-act="mo">${meiner.start() <= h ? 'Zurück zu heute' : 'Zurück zum Anfang'}</button></div>` : ''}</div>
-  <section id="jahr"><h2>Das ganze Jahr</h2><p class="mut">Der Balken reicht vom Abholen bis zum Bringen: So lange ist ${esc(kind())} bei dir. Rechts stehen deine Bürostunden, gelb sind Ferien. Tippe auf eine Woche, um sie genauer zu sehen.</p>
+  <section id="jahr"><h2>Das ganze Jahr</h2><p class="mut">Der Balken reicht vom Abholen bis zum Bringen: So lange ist ${esc(kind())} bei dir. Rechts stehen deine Bürostunden. Gelb sind Ferien, U ist ein einzelner Urlaubstag. Tippe auf eine Woche, um sie genauer zu sehen.</p>
   <div class="wkopf" aria-hidden="true"><span>Woche ab</span><span class="tage7">${P.WT.map(w => `<span>${w}</span>`).join('')}</span><span>Büro</span></div>
   ${wochen.map((w, i) => `${!i || w.slice(0, 4) !== wochen[i - 1].slice(0, 4) ? `<h3>${w.slice(0, 4)}</h3>` : ''}${wochenreihe(w, w === mo)}`).join('')}</section>
-  <div class="rest">${jahre.length ? `<section id="urlaub"><h2>Dein Urlaub für ${esc(kind())}</h2><ul class="fakten">${jahre.map(([y, u]) => `<li><b>${y}</b><span>${u.map(x => `${P.vonBis(x.von, x.bis)}: ${zahl(x.tage, 'Tag', 'Tage')}`).join('<br>')}<br><span class="mut">Zusammen ${u.reduce((n, x) => n + x.tage, 0)} von ${cfg.urlaub[ich]} Tagen</span></span></li>`).join('')}</ul></section>` : ''}
+  <div class="rest">${jahre.length ? `<section id="urlaub"><h2>Dein Urlaub für ${esc(kind())}</h2><ul class="fakten">${jahre.map(([y, u]) => `<li><b>${y}</b><span>${u.map(x => `${P.vonBis(x.von, x.bis)}: ${zahl(x.tage, 'Tag', 'Tage')}${esc(wofuer(x.von))}`).join('<br>')}<br><span class="mut">Zusammen ${u.reduce((n, x) => n + x.tage, 0)} von ${cfg.urlaub[ich]} Tagen</span></span></li>`).join('')}</ul></section>` : ''}
   ${gerechnet()}</div></div>`;
 }
 // Was kommt als Nächstes auf mich zu? Ein, zwei Sätze.
@@ -257,7 +260,8 @@ const BAHN = [7 * 60, 19 * 60], aufBahn = m => (m - BAHN[0]) / (BAHN[1] - BAHN[0
 function bahn(x) {
   const { d, art, ort, wach, schlaf, bringt, holt, buero } = x, k = esc(kind()), an = esc(du()), [von, bis] = BAHN, mitte = (von + bis) / 2, m = P.min, teile = [], worte = [], sagt = (t, seite = '') => worte.push(`<span class="${seite}">${t}</span>`);
   const teil = (kl, a, b, t = '') => { if (b > a) teile.push(`<b class="${kl}" style="left:${aufBahn(a)}%;width:${aufBahn(b) - aufBahn(a)}%">${t}</b>`); }, klotz = (kl, t, a = von, b = bis) => teil(kl, a, b, `<span>${t}</span>${schlaf && b === bis ? ic('mond') : ''}`);
-  if (d.ft) sagt(esc(d.ft));
+  if (d.ft || d.grund && !d.ferien) sagt(esc(d.ft || d.grund)); // Feiertag oder Schließtag
+  if (art !== 'buero' && P.schultag(d)) { if (bringt) sagt(`<b>${bringt.da}</b> bringen`); sagt('Vormittags Schule', 'rechts'); }
   if (art === 'buero') {
     if (bringt) { teil(ich, von, m(bringt.los)); teil('fahrt', m(bringt.los), m(buero ? buero[0] : bringt.da)); sagt(`<b>${bringt.da}</b> ${fremdeHand(ort) ? `zu ${esc(wer(ort))} ` : ''}bringen`); }
     if (buero) teil('buero', m(buero[0]), m(buero[1]), `<span>Büro </span>${esc(buero.join('–'))}`); else if (!bringt && !holt) teil('ruhig', von, bis, 'Frei');
@@ -274,9 +278,9 @@ function bahn(x) {
 }
 // Eine Woche als Balken aus 14 halben Tagen: vormittags zählt, wo das Kind aufwacht, danach, wo es schläft
 function wochenreihe(mo, an) {
-  const l = dieWoche(mo), k = kind(), st = [], naechte = l.filter(x => x.schlaf).map(x => P.WT[P.dow(x.d.s)]).join(', '), s = std(l);
+  const l = dieWoche(mo), k = kind(), st = [], tage = f => l.filter(f).map(x => P.WT[P.dow(x.d.s)]).join(', '), naechte = tage(x => x.schlaf), urlaub = tage(x => x.d.art === 'betreuung' && [ich, 'z'].includes(x.d.c)), s = std(l);
   l.flatMap(x => ({ urlaub: ['Urlaub', 'Urlaub'], zusammen: ['zusammen', 'zusammen'], offen: ['offen', 'offen'] }[x.art] || [x.wach ? ich : '', x.schlaf ? ich : ''])).forEach((w, i) => { const v = st.at(-1); if (v && v.w === w) v.n++; else st.push({ w, i, n: 1 }); });
-  return `<button class="wr${l.some(x => x.d.ferien && x.d.art !== 'frei') ? ' fe' : ''}" data-act="mo" data-v="${mo}"${an ? ' aria-current="true"' : ''} aria-label="${esc(`Woche ab ${P.lang(mo)} ${mo.slice(0, 4)}: ${naechte ? `${k} schläft bei dir: ${naechte}` : `${k} schläft nicht bei dir`}. Büro ${s} Stunden`)}"><span>${P.vonBis(mo, mo, true)}</span><span class="halb">${st.filter(x => x.w).map(({ w, i, n }) => `<i class="${{ Urlaub: ich, zusammen: 'z' }[w] || w}" style="grid-column:${i + 1}/span ${n}">${w !== ich && n > 3 ? w : ''}</i>`).join('')}</span><span>${s === '0:00' ? '–' : s}</span></button>`;
+  return `<button class="wr${l.some(x => x.d.ferien && x.d.art !== 'frei') ? ' fe' : ''}" data-act="mo" data-v="${mo}"${an ? ' aria-current="true"' : ''} aria-label="${esc(`Woche ab ${P.lang(mo)} ${mo.slice(0, 4)}: ${naechte ? `${k} schläft bei dir: ${naechte}` : `${k} schläft nicht bei dir`}.${urlaub ? ` Urlaub: ${urlaub}.` : ''} Büro ${s} Stunden`)}"><span>${P.vonBis(mo, mo, true)}</span><span class="halb">${st.filter(x => x.w).map(({ w, i, n }) => `<i class="${{ Urlaub: ich, zusammen: 'z' }[w] || w}" style="grid-column:${i + 1}/span ${n}">${w === 'Urlaub' && n < 4 ? 'U' : w !== ich && n > 3 ? w : ''}</i>`).join('')}</span><span>${s === '0:00' ? '–' : s}</span></button>`;
 }
 function gerechnet() {
   const z = (a, b) => `<li><b>${a}</b><span>${b}</span></li>`, k = esc(kind()), { wege = {}, pause = 0 } = D.arbeit, min = n => zahl(n, 'Minute', 'Minuten'), orte = [...(cfg.kitaBis >= P.today() ? ['kita'] : []), ...(cfg.schuleAb ? ['schule'] : [])], w = P.wochenstunden(zweiWochen(meiner), ich, D.arbeit, cfg), zwei = w[0] + w[1];
@@ -662,4 +666,4 @@ async function start(alt) {
 if (heim) { heim.beiNeuem = () => { if (bereit) neueDaten(); }; heim.beiZiel = t => { if (U.sheet && !tippt()) schliesse(); AKT.tab(t); }; } // beiZiel: Jemand hat auf eine Mitteilung getippt
 const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
 }
-/* Fassung 580f9a9f59c0 */
+/* Fassung 1247428db5ce */
