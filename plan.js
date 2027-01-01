@@ -102,27 +102,52 @@
   }
   const ort = (s, cfg) => cfg.schuleAb && s >= cfg.schuleAb ? 'schule' : !cfg.kitaBis || s <= cfg.kitaBis ? 'kita' : '';
 
-  /* Modelle für die normale Woche. Alle teilen die Zeit zur Hälfte, pat = 14 Nächte ab Montag, dann von vorn.
+  /* Takte für die normale Woche: Neun Arten, die Zeit zur Hälfte zu teilen, grob von kurzen zu langen Abständen. pat = Nächte ab Montag, dann von vorn. Zwei Wochen, oder vier, wenn es vorher nicht aufgeht.
+     name, gut und denk gelten auch, wenn die Personen getauscht sind oder der Takt an einem anderen Tag beginnt. tage = hängt an den Wochentagen und lässt sich darum nicht schieben.
      Dass kurze Abstände jüngeren Kindern helfen, steht zum Beispiel in der Broschüre „Wechselmodell“ des VAMV Berlin von 2021, Seite 13. */
   const MUSTER = {
-    fest: { kurz: '2-2-5-5', name: 'Feste Tage, Wochenende im Wechsel', pat: 'bbaaaaabbaabbb', gut: 'Montag bis Donnerstag ist jede Woche gleich, und jedes Wochenende bleibt am Stück.', denk: 'Wochenende und feste Tage hängen zusammen. Dann dauert es fünf Nächte bis zum Wiedersehen.' },
-    rotierend: { kurz: '2-2-3', name: 'Wechsel alle zwei bis drei Tage', pat: 'aabbaaabbaabbb', gut: 'Beide sind oft da. Für jüngere Kinder ist das häufig leichter.', denk: 'Es gibt viele Wechsel, und kein Wochentag ist fest.' },
-    geteilt: { kurz: '3-4-4-3', name: 'Drei Tage hier, vier Tage dort', pat: 'bbaaaabbbaaabb', gut: 'Montag bis Freitag ist jede Woche gleich. Nur der Samstag wechselt.', denk: 'Kein Wochenende bleibt am Stück. Dort übergebt ihr direkt, ohne Kita oder Schule dazwischen.' },
-    woche: { kurz: '7-7', name: 'Eine Woche hier, eine Woche dort', pat: 'aaaaaaabbbbbbb', gut: 'Nur ein Wechsel in der Woche, immer am Montag. Das bringt Ruhe in den Alltag.', denk: 'Sieben Nächte bis zum Wiedersehen sind für jüngere Kinder lang.' }
+    taeglich: { kurz: 'Jeden Tag', name: 'Jede Nacht woanders', pat: 'ab'.repeat(7), gut: 'Das Kind sieht beide jeden Tag.', denk: 'Jeden Tag packen und umziehen ist sehr unruhig.' },
+    zwei: { kurz: 'Alle 2 Tage', name: 'Zwei Tage hier, zwei Tage dort', pat: 'aabb'.repeat(7), gut: 'Beide sind oft da, und niemand wartet lange.', denk: 'Die Tage verschieben sich jede Woche. Das passt schwer zu Arbeit, Hobbys und Verabredungen.' },
+    rotierend: { kurz: '2-2-3', name: 'Zwei Tage hier, zwei dort, drei hier, dann andersherum', pat: 'aabbaaabbaabbb', gut: 'Beide sind oft da. Für jüngere Kinder ist das häufig leichter.', denk: 'Es gibt viele Wechsel, und jede Woche sieht anders aus als die davor.' },
+    geteilt: { kurz: '3-4-4-3', name: 'Drei Tage hier, vier dort, vier hier, drei dort', pat: 'bbaaaabbbaaabb', gut: 'Sechs Tage der Woche sind immer gleich. Nur einer wechselt.', denk: 'Die Wochenenden wechseln sich nie ab: Sie sind geteilt oder immer bei derselben Person.' },
+    fest: { kurz: '2-2-5-5', name: 'Zwei Tage hier, zwei dort, fünf hier, fünf dort', pat: 'bbaaaaabbaabbb', gut: 'Vier Tage der Woche sind immer gleich. Das passt gut zu festen Arbeitstagen und Hobbys.', denk: 'Einmal in zwei Wochen dauert es fünf Nächte bis zum Wiedersehen.' },
+    wochenende: { kurz: 'Festes Wochenende', name: 'Das Wochenende ist immer bei derselben Person', pat: 'bbabaaabbbbaaa', tage: true, gut: 'Das hilft, wenn jemand am Wochenende arbeitet.', denk: 'Eine Person hat fast nur Freizeit mit dem Kind, die andere fast nur Alltag.' },
+    besuch: { kurz: '7-7 mit Besuch', name: 'Eine Woche hier, eine Woche dort, jeweils mit einer Besuchsnacht', pat: 'aabaaaabbabbbb', gut: 'Fast ganze Wochen, und trotzdem wartet niemand länger als vier Nächte.', denk: 'Die Besuchsnacht bringt jede Woche zwei Wechsel mehr.' },
+    woche: { kurz: '7-7', name: 'Eine Woche hier, eine Woche dort', pat: 'aaaaaaabbbbbbb', gut: 'Nur ein Wechsel in der Woche. Das bringt Ruhe in den Alltag.', denk: 'Sieben Nächte bis zum Wiedersehen sind für jüngere Kinder lang.' },
+    vierzehn: { kurz: '14-14', name: 'Zwei Wochen hier, zwei Wochen dort', pat: 'a'.repeat(14) + 'b'.repeat(14), gut: 'Das Kind packt sehr selten. Das hilft, wenn die Wege weit sind.', denk: 'Zwei Wochen bis zum Wiedersehen sind sehr lang, vor allem für jüngere Kinder.' }
   };
   const tausche = pat => [...pat].map(p => p === 'a' ? 'b' : 'a').join(''); // die Personen
-  const varianten = pat => [pat, pat.slice(7) + pat.slice(0, 7)].flatMap(x => [x, tausche(x)]); // dazu die Wochen
-  const modell = pat => Object.keys(MUSTER).find(k => varianten(MUSTER[k].pat).includes(pat)) || '';
-  // Die Fassung eines Modells, bei der sich gegenüber dem Rhythmus jetzt am wenigsten ändert
-  const passend = (pat, jetzt) => { const gleich = x => [...x].filter((p, i) => p === jetzt[i]).length; return varianten(pat).reduce((x, y) => gleich(y) > gleich(x) ? y : x); };
+  const schieb = (pat, n) => { const k = ((n % pat.length) + pat.length) % pat.length; return pat.slice(pat.length - k) + pat.slice(0, pat.length - k); }; // alles n Nächte später
+  const varianten = pat => pat.match(/.{7}/g).map((_, i) => schieb(pat, 7 * i)).flatMap(x => [x, tausche(x)]); // andere Personen, andere Wochen, dieselben Wochentage
+  // Welcher Takt ist das? Auch getauscht und geschoben bleibt er derselbe.
+  function modell(pat = '') {
+    const p = pat.length === 28 && pat.slice(0, 14) === pat.slice(14) ? pat.slice(0, 14) : pat;
+    return Object.keys(MUSTER).find(k => { const m = MUSTER[k], l = [m.pat, tausche(m.pat)]; return m.pat.length === p.length && [...p].some((_, i) => !(m.tage && i % 7) && l.includes(schieb(p, i))); }) || '';
+  }
+  // Die Fassung eines Takts, bei der sich gegenüber dem Rhythmus jetzt am wenigsten ändert
+  const passend = (pat, jetzt) => { const vier = x => x.repeat(28 / x.length), da = vier(jetzt), gleich = x => [...vier(x)].filter((p, i) => p === da[i]).length; return varianten(pat).reduce((x, y) => gleich(y) > gleich(x) ? y : x); };
   // Wie oft wird in zwei Wochen gewechselt, und wie viele Nächte sind es höchstens am Stück?
   function takt(pat) {
-    const l = pat + pat; let n = 0, laengste = 0;
-    for (let i = 0; i < 28; i++) { n = l[i] === l[i - 1] ? n + 1 : 1; laengste = Math.max(laengste, n); }
-    return { wechsel: [...pat].filter((p, i) => p !== l[i + 13]).length, laengste };
+    const n = pat.length, l = pat + pat; let k = 0, laengste = 0;
+    for (let i = 0; i < 2 * n; i++) { k = l[i] === l[i - 1] ? k + 1 : 1; laengste = Math.max(laengste, k); }
+    return { wechsel: [...pat].filter((p, i) => p !== l[i + n - 1]).length * 14 / n, laengste };
+  }
+  /* Was heißt ein Takt im Alltag? fest = wer die Wochentage von Montag bis Sonntag immer hat, '' = wechselt. direkt = so viele Übergaben in zwei Wochen sind am Samstag oder Sonntag,
+     also ohne Kita oder Schule dazwischen. geteilt = Anteil der Wochenenden, an denen das passiert. we = 'geteilt' oder ganze Wochenenden: 'a', 'b' = immer dieselbe Person,
+     'wechsel' = im Wechsel, 'paar' = immer zwei nacheinander, 'gemischt' = mal so, mal so. */
+  function merkmale(pat) {
+    const n = pat.length, w = [...Array(n / 7).keys()], geteilt = w.filter(k => pat[7 * k + 4] !== pat[7 * k + 5] || pat[7 * k + 5] !== pat[7 * k + 6]).length / w.length, wer = w.map(k => pat[7 * k + 4]);
+    return { ...takt(pat), fest: WT.map((_, i) => w.every(k => pat[7 * k + i] === pat[i]) ? pat[i] : ''), direkt: [...pat].filter((p, i) => i % 7 > 4 && p !== pat[i - 1]).length * 14 / n, geteilt,
+      we: geteilt ? 'geteilt' : new Set(wer).size === 1 ? wer[0] : { 1: 'wechsel', 2: 'paar' }[takt(wer.join('')).laengste] || 'gemischt' };
+  }
+  // Eine Nacht im Takt: p = bei wem, ist heute Wechsel, die wievielte Nacht am Stück von wie vielen, und wie oft wurde seit dem ersten Tag gewechselt?
+  function nacht(pat, i) {
+    const n = pat.length, q = k => pat[((k % n) + n) % n], p = q(i); let her = 0, hin = 0;
+    while (her < n && q(i - her - 1) === p) her++; while (hin < n && q(i + hin + 1) === p) hin++;
+    return { p, wechsel: !her, nacht: her + 1, von: her + hin + 1, bisher: [...Array(i + 1).keys()].filter(k => q(k) !== q(k - 1)).length };
   }
 
-  /* Ein Vorschlag trägt entweder r = {from, pat} (Rhythmus, 14 Nächte ab Montag)
+  /* Ein Vorschlag trägt entweder r = {from, pat} (Rhythmus, 14 oder 28 Nächte ab Montag)
      oder d = {"2027-11-02": {n: "a", c: "a"}, …}: n = bei wem das Kind schläft, c = wer tagsüber betreut
      (a, b = Elternteil mit Urlaub, g = Ganztag, oa, ob = Oma). Auch n kann eine Oma sein: Dann ist das Kind ganz dort, und beide Eltern haben frei.
      Der Wert z steht für gemeinsame Tage: c = "z" heißt mit beiden zusammen, n = "z" heißt die Eltern entscheiden spontan, wo das Kind schläft.
@@ -131,16 +156,14 @@
   function plan(cfg, props, closures) {
     const rh = [], ov = {}, liste = ferienliste(cfg), einschulung = ((cfg.anlaesse || []).find(x => x.art === 'einschulung') || {}).tag;
     props.forEach((p, i) => {
-      if (p.r && p.r.pat && p.r.pat.length === 14) rh.push({ from: p.r.from, mo: monday(p.r.from), pat: p.r.pat, i });
+      if (p.r && p.r.pat && [14, 28].includes(p.r.pat.length)) rh.push({ from: p.r.from, mo: monday(p.r.from), pat: p.r.pat, i });
       for (const s in p.d || {}) ov[s] = { ...ov[s], ...p.d[s] };
     });
     rh.sort((x, y) => x.from < y.from ? -1 : x.from > y.from ? 1 : x.i - y.i);
     const zu = s => (closures || []).find(c => c.from <= s && s <= c.to) || null, wochen = liste.flatMap(abschnitte), imBlock = s => wochen.some(a => a.von <= s && s <= a.bis); // block = gehört zu einer Ferienwoche, auch das Wochenende danach
-    function rhythmus(s) { // Nacht nur nach dem Wochenrhythmus, ohne Ferien und einzelne Tage
-      let r = null;
-      for (const x of rh) if (x.from <= s) r = x;
-      return r ? r.pat[diff(s, r.mo) % 14] : '';
-    }
+    const gilt = s => rh.findLast(x => x.from <= s);
+    const rhythmus = s => { const r = gilt(s); return r ? r.pat[diff(s, r.mo) % r.pat.length] : ''; }; // Nacht nur nach dem Wochenrhythmus, ohne Ferien und einzelne Tage
+    const gang = s => { const r = gilt(s); return r ? schieb(r.pat, diff(r.mo, monday(s))) : ''; }; // der Takt, der an diesem Tag gilt, ab dem Montag davor
     const night = s => ov[s] && ov[s].n || rhythmus(s);
     const cache = {};
     function day(s) {
@@ -166,7 +189,7 @@
     const naechte = (von, bis) => { const r = { a: 0, b: 0 }; for (const s of range(von, bis)) { const n = night(s); if (n in r) r[n]++; } return r; };
     const tage = (von, bis) => { const r = { a: 0, b: 0 }; for (const s of range(von, bis)) { const d = day(s), w = fuer(bei(d.c) ? d.c : d.n); if (w in r) r[w]++; } return r; };
     const start = () => rh.length ? rh[0].from : Object.keys(ov).sort()[0] || ''; // Einzelne Tage davor, zum Beispiel ein Geburtstag, zählen nicht als Beginn
-    return { day, night, rhythmus, urlaub, naechte, tage, start, fest: s => !!ov[s] };
+    return { day, night, rhythmus, gang, urlaub, naechte, tage, start, fest: s => !!ov[s] };
   }
 
   const person = c => c === 'a' || c === 'b' || c === 'z', oma = c => c === 'oa' || c === 'ob', bei = c => person(c) || oma(c); // bei = dort kann das Kind auch schlafen
@@ -342,8 +365,11 @@
       holt: schlaf ? { los: stunden(da - weg), da: stunden(da), zu, puffer: zu ? min(zu) - da : null, spaet: zu ? stunden(min(zu) - weg) : '' } : null,
       buero: b, minuten: dauer - (b ? pause ?? ruhe(dauer) : 0) };
   }
-  // Die sieben Wochentage eines Rhythmus: In wie vielen von zwei Wochen bringt und holt diese Person das Kind?
-  const wochendienst = (pat, wer) => WT.map((_, i) => ({ bringt: [i, i + 7].filter(k => pat[(k + 13) % 14] === wer).length, holt: [i, i + 7].filter(k => pat[k] === wer).length }));
+  // Die sieben Wochentage eines Rhythmus: Wie oft bringt und holt diese Person das Kind? 0 = nie, 1 = in manchen Wochen, 2 = in jeder Woche
+  function wochendienst(pat, wer) {
+    const n = pat.length, oft = i => { const k = [...Array(n / 7).keys()].filter(w => pat[(7 * w + i + n) % n] === wer).length; return k === n / 7 ? 2 : k ? 1 : 0; };
+    return WT.map((_, i) => ({ bringt: oft(i - 1), holt: oft(i) }));
+  }
   /* Welche Arbeitszeit passt zu einem Wochentag x aus wochendienst()? ab = so früh ist man nach dem Bringen bei der Arbeit, bis = so spät reicht es genau zur Abholzeit,
      schluss = geht man noch später, hat das Haus schon zu. orte = Kita, Schule oder beide, dann zählt das strengere Haus. */
   function zeitfenster(x, wege, cfg, orte) {
@@ -385,10 +411,10 @@
     });
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Arbeitszeiten//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${thema}`, ...teile, 'END:VCALENDAR', ''].join('\r\n');
   }
-  // Bürominuten der zwei Wochen eines Rhythmus. Gerechnet wird im Februar 2027, da gibt es weder Ferien noch Feiertage.
+  // Arbeitsminuten in jeder Woche eines Rhythmus. Gerechnet wird im Februar 2027, da gibt es weder Ferien noch Feiertage.
   function wochenstunden(pat, wer, arbeit, cfg) {
     const p = plan({ ...cfg, kitaBis: '', schuleAb: '', ferien: [] }, [{ r: { from: '2027-01-04', pat } }], []);
-    return ['2027-02-01', '2027-02-08'].map(mo => range(mo, add(mo, 6)).reduce((n, s) => n + dienst(p.day(s), wer, arbeit, cfg).minuten, 0));
+    return [...Array(pat.length / 7).keys()].map(i => add('2027-02-01', 7 * i)).map(mo => range(mo, add(mo, 6)).reduce((n, s) => n + dienst(p.day(s), wer, arbeit, cfg).minuten, 0));
   }
   // Von wann bis wann ist das Kind am Stück bei einer Person oder mit beiden zusammen (n)? Der Aufenthalt, der gerade läuft, sonst der nächste. Am ersten Tag kommt das Kind, am letzten geht es.
   function aufenthalt(plan, wer, ab) {
@@ -413,11 +439,11 @@
   function titel({ r }, gr, ganz) {
     const n = gr.length + (r ? 1 : 0), wie = k => `${k} ${k === 1 ? 'Änderung' : 'Änderungen'}`;
     if (ganz) return n ? `Der ganze Plan mit ${wie(n)}` : 'Der ganze Plan, so wie er ist';
-    if (r) return n > 1 ? `Neuer Wochenrhythmus und ${n - 1} weitere ${n === 2 ? 'Änderung' : 'Änderungen'}` : `Neuer Wochenrhythmus ab ${datum(r.from)}`;
+    if (r) { const k = modell(r.pat), neu = `Neuer Takt${k ? ` „${MUSTER[k].kurz}“` : ''}`; return n > 1 ? `${neu} und ${n - 1} weitere ${n === 2 ? 'Änderung' : 'Änderungen'}` : `${neu} ab ${datum(r.from)}`; }
     return n === 1 ? mitJahr(gr[0].von, gr[0].bis) : wie(n);
   }
 
-  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, modell, passend, takt, plan, person, oma, bei, fuer, schultag, wer, abschnitte, lies, stelle, belege, abends, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, ruhe, dienst, wochendienst, zeitfenster, arbeitstermine, weltzeit, kalenderdatei, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
+  const api = { WT, WTL, MON, ms, iso, add, diff, dow, monday, range, today, lang, vonBis, datum, ostern, feiertag, FERIEN, ferienliste, pruefeFerien, config, ort, MUSTER, tausche, schieb, modell, passend, takt, merkmale, nacht, plan, person, oma, bei, fuer, schultag, wer, abschnitte, lies, stelle, belege, abends, vorschlag, anlaesse, freieTage, unterschied, gruppen, min, stunden, ruhe, dienst, wochendienst, zeitfenster, arbeitstermine, weltzeit, kalenderdatei, wochenstunden, aufenthalt, urlaube, mitJahr, titel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);
-/* Fassung 662ed7ebb093 */
+/* Fassung 575cef807c25 */

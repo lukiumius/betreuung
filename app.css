@@ -51,10 +51,22 @@ nav .zahl{position:absolute;top:2px;left:calc(50% + 10px)}
 .hinweis{background:var(--akth);padding:10px 14px}.hinweis>div{max-width:1092px;margin:0 auto;display:flex;align-items:center;gap:12px}.hinweis p{flex:1}.hinweis .btn{flex:none;max-width:46%}
 .hinweis.ja{background:var(--gh);padding-block:7px}.hinweis.ja>div{justify-content:center}.hinweis.ja p{flex:none;display:flex;gap:6px;font-weight:700}
 
-/* Vorschau eines anderen Modells: Lila heißt, es zählt nicht */
-.hinweis.schau{background:var(--zh)}.hinweis.schau>div{max-width:692px}.hinweis.schau .reihe{margin-top:8px}.hinweis.schau .btn{max-width:none;flex:1 1 140px;min-height:44px;padding:6px 8px 9px;font-size:16px}
+/* Vorschau eines anderen Takts: Lila heißt, es zählt nicht */
+.hinweis.nur{background:var(--zh)}.hinweis.nur>div{max-width:692px}.hinweis.nur .reihe{margin-top:8px}.hinweis.nur .btn{max-width:none;flex:1 1 140px;min-height:44px;padding:6px 8px 9px;font-size:16px}
 .unten{margin-top:16px;text-align:center}.unten p{margin-top:8px}
-.modell{border:2px solid var(--line);border-radius:20px;padding:14px;margin-top:14px}.modell h3{font-size:23px}.modell .zt{margin:8px 0 14px}.modell .btn{width:100%}.modell .zt .ic{width:21px;height:21px}
+
+/* Takte durchspielen: Neun Takte zur Wahl, darunter wandert eine Spielfigur zwischen den beiden Häusern. Alles über dem Raster behält seine Höhe, damit beim Abspielen nichts springt. */
+.takte{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:9px}
+.takte button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:3px 6px 7px;border:2px solid var(--line);border-radius:13px;background:#fff;box-shadow:inset 0 -4px 0 var(--line);font-size:16px;line-height:1.08}
+.takte .wunsch{border-style:dashed;border-color:#b3a5c9}.takte [aria-pressed=true]{background:var(--akth);outline:3px solid var(--ink);outline-offset:-1px}.takte .ic{width:18px;height:18px;stroke-width:3.400;color:#2e8a5b}
+.heisst{min-height:66px;padding:9px 0 8px;align-content:center}.heisst .da{align-items:baseline;padding-block:0;margin-right:4px}.heisst .ic{align-self:center}
+.buehne{position:relative;container-type:inline-size;border-radius:16px;overflow:hidden;background:linear-gradient(#d9f0ff,#f3faff 80%)}.buehne svg{width:100%;height:auto}.buehne text{font:600 15px var(--rund);fill:var(--ink);text-anchor:middle}
+.buehne p{position:absolute;top:12px;inset-inline:26%;text-align:center;font:600 clamp(17px,4.200cqi,23px)/1.2 var(--rund)}.himmel{fill:#fff;stroke:var(--ink);stroke-width:1.700;stroke-linejoin:round;opacity:0;transform:translateY(22px)}.buehne.a .ueber-a,.buehne.b .ueber-b{opacity:1;transform:none}
+.buehne.b .figur{transform:translateX(144px)}.buehne.a .dreh{transform:scaleX(-1)}
+.steuer{display:flex;gap:10px;margin:12px 0}.steuer .voll{flex:1}
+.tagwort{min-height:calc(4*1.45em)}.tagwort p:first-child{font-size:19px;line-height:1.29}
+.muster [aria-current]{outline:3px solid var(--ink);outline-offset:1px}
+.reihe.zwei .btn{flex:1 1 140px;padding-inline:8px}.reihe.zwei+.zt{margin:16px 0}.zt .gut .ic{color:#2e8a5b}
 .da{display:inline-flex;align-items:center;gap:6px;padding:3px 12px 3px 8px;border-radius:14px;background:var(--gh);font-weight:700;font-size:16px}.da .ic{width:19px;height:19px;stroke-width:3.200;color:#2e8a5b}
 
 /* Kalender */
@@ -163,6 +175,7 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#332
 
 @media(max-width:400px){nav:has(button:nth-child(5)) button{font-size:13px}}
 @media(min-width:1000px){.dich{display:grid;grid-template:auto 1fr/minmax(0,1.12fr) minmax(0,1fr);gap:0 44px;align-items:start}#jahr{margin-top:0;grid-area:1/2/3}}
+@media(min-width:600px){.heisst{min-height:0}.tagwort{min-height:calc(3*1.45em)}}
 @media(min-width:760px){
   nav{order:0;border-top:0;border-bottom:2px solid var(--line);justify-content:center;gap:6px}nav button{flex:none;flex-direction:row;gap:4px;padding:0 16px;font-size:17px;min-height:54px}nav .zahl{position:static;margin-left:4px}
   .inh{padding:22px 20px 48px}dialog{margin:auto;border-radius:22px}
@@ -171,5 +184,7 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#332
   .tage{grid-template-rows:28px 46px}.tage .kz{font-size:17px}
 }
 @media(hover:hover) and (pointer:fine){.tag:hover,.et:hover{background:var(--feld)}.tg[aria-pressed=false]:hover{outline:3px solid #b3a5c9;outline-offset:-1px}.wahl .kz:hover,.btn:hover{filter:brightness(1.04)}}
-@media(prefers-reduced-motion:no-preference){.sucht i{animation:hopp 1.2s ease-in-out infinite}.sucht i:nth-child(2){animation-delay:.15s}.sucht i:nth-child(3){animation-delay:.3s}@keyframes hopp{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}.frisch{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(-6px)}}}
-/* Fassung 662ed7ebb093 */
+@media(prefers-reduced-motion:no-preference){
+  .figur{transition:transform .6s ease-in-out}.himmel{transition:transform .5s .1s ease-out,opacity .3s .1s}.dreh{transition:transform .2s}.buehne.a .huepf{animation:hopa .6s ease-in-out}.buehne.b .huepf{animation:hopb .6s ease-in-out}@keyframes hopa{25%,75%{transform:translateY(-12px)}50%{transform:none}}@keyframes hopb{25%,75%{transform:translateY(-12px)}50%{transform:none}}
+  .sucht i{animation:hopp 1.2s ease-in-out infinite}.sucht i:nth-child(2){animation-delay:.15s}.sucht i:nth-child(3){animation-delay:.3s}@keyframes hopp{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}.frisch{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(-6px)}}}
+/* Fassung 575cef807c25 */

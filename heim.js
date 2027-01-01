@@ -57,7 +57,7 @@ let ansicht = null, weiter; const angemeldet = new Promise(f => { weiter = f; })
 window.claude = {
   use: async n => { await da; return { db: { doc, collection }, user: { id: async () => z.person, isOwner: async () => z.person === 'a', canEdit: async () => true } }[n] || null; },
   hot: {
-    ready: f => angemeldet.then(() => { const a = hole('ansicht'), o = hole('offen'), ziel = holZiel(); lege('ansicht', null); f({ v: 3, ...(a || {}), ...(o ? { w: o } : {}), ...(ziel ? { tab: ziel, sheet: null, oben: null } : {}) }); }),
+    ready: f => angemeldet.then(() => { const a = hole('ansicht'), o = hole('offen'), ziel = holZiel(); lege('ansicht', null); f({ v: 4, ...(a || {}), ...(o ? { w: o } : {}), ...(ziel ? { tab: ziel, sheet: null, oben: null } : {}) }); }),
     snapshot: f => { ansicht = f(); lege('offen', ansicht.w); }
   }
 };
@@ -167,4 +167,4 @@ try { meldung = sessionStorage.getItem('betreuung.meldung') || ''; sessionStorag
 if (geraet) { if (codeImLink()) history.replaceState(null, '', location.pathname); starte(); still()?.then(() => pushPruefen()).catch(e => console.warn('Mitteilungen', e)); }
 else seite(IPHONE && !ALSAPP && !meldung ? 'startbildschirm' : 'code');
 }
-/* Fassung 662ed7ebb093 */
+/* Fassung 575cef807c25 */
